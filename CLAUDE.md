@@ -1,0 +1,66 @@
+# Blinkut Flash Sale: project brief
+
+Solo project for India AI Open, Round 2 (Backend, Scale). AI tools are allowed; the author must understand every line.
+Deadline: Sun 27 Dec 2026, 11:59 PM IST. Live link must stay up until 31 Jan 2027.
+Scoring: 50% project, 50% a 20-minute walkthrough of the code.
+
+## How to work
+- One small step at a time, then stop. Explain it in plain words and ask 1-2 questions to check understanding.
+- Author background: Java developer with some Node. Dev machine: Windows + WSL.
+- Real commits every day. No secrets in the repo or its history: use .env (gitignored) and .env.example.
+- Log AI use in AI_USAGE.md as we go.
+- Mandatory items only score if they work on the live link, so deploy early and redeploy daily.
+- Update the Status section below at the end of every session.
+
+## Problem
+500 dark stores. At 8 PM, 50,000 units of 20 hot products drop. Last year: 9% oversold, checkout fell over at 3,000 requests/second, app stock lagged by minutes.
+
+## Services
+- catalog: CQRS read model with caching
+- inventory: source of truth per store and product, reservations with a TTL
+- checkout: saga across inventory and payment
+- event backbone with the outbox pattern
+- notification worker
+
+## API contract (automated tests use these, keep exactly)
+- POST /api/eval/setup {"store_id","product_id","stock","users"} seeds stock, returns {"users":[{"id","token"}]}. Enabled by an env flag.
+- POST /api/cart/reserve {"store_id","product_id","qty"} returns {"reservation_id"}. 409 when sold out, 429 with Retry-After when shedding load.
+- POST /api/checkout {"reservation_id"} with Idempotency-Key returns the order with id and status.
+- GET /api/orders/:id returns status (CONFIRMED once paid).
+- GET /api/stores/:storeId/products
+- POST /api/payments/webhook, header X-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>. Secret comes from PAYMENT_WEBHOOK_SECRET in .env.
+
+## Mandatory
+- M1 Documented APIs (OpenAPI) and event schemas; auth between client and services.
+- M2 Reserve, confirm, release with a TTL. Zero oversell under concurrency (tests hammer one product at one store).
+- M3 Saga: reserve, payment (mock provider with delayed, signed, sometimes failing webhooks), confirm. Compensation on failures and timeouts. Idempotent everywhere.
+- M4 Outbox (no dual writes), idempotent consumers, ordering per product, read model updated within seconds, replay from events.
+- M5 Rate limiting, waiting room for flash products, backpressure, caching with correct invalidation. Catalog stays up when inventory is slow.
+- M6 k6 load test on the deployment: requests/second, p95, error rate, oversell count 0. Organisers re-run a smaller version.
+- M7 Structured logs with correlation IDs across services, RED metrics, dashboard, and an AI ops copilot or MCP server that answers "why did checkout errors spike at 20:03?" from logs and metrics.
+
+Good to have: chaos test (kill a consumer mid-flow, show recovery); dead-letter queue with a replay tool.
+Bonus: fulfil from nearest store with stock; restock suggestions; Kubernetes or Helm manifests.
+
+## Points
+Inventory 20, saga 15, outbox 15. 10 each: architecture, spike protection, load test, observability, engineering. Bonus up to 30, total capped at 100.
+
+## Required docs
+- README.md: setup, .env.example, test logins, feature status, AI usage log
+- ARCHITECTURE.md: diagram, data model, trade-offs
+
+## Stack
+Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen: check current free tier limits first.
+
+## Plan
+- Wed 23: schema, eval/setup, atomic reserve, concurrency test, first deploy
+- Thu 24: checkout saga, mock payment, webhook, idempotency, TTL sweeper
+- Fri 25: outbox, streams, catalog read model, notifications, replay, DLQ
+- Sat 26: spike protection, load test on live, logs, metrics, AI ops
+- Sun 27: docs, chaos test, final checks, submit by 8 PM
+
+## Status
+- Repo created. WSL 3.0.5 and Docker Desktop working on the dev machine (hello-world container ran).
+- Hosting picked: Google Cloud free trial ($300, 90 days), one VM in Mumbai running Docker Compose. Signup not confirmed yet, no VM created.
+- No application code yet. Node is still 21.5.0 (out of support).
+- Next: move to Node LTS, start AI_USAGE.md, then schema, eval/setup, atomic reserve, concurrency test, first deploy.
