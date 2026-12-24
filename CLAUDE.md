@@ -63,6 +63,7 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 - Repo created. WSL 3.0.5 and Docker Desktop working on the dev machine (hello-world container ran).
 - Hosting picked: Google Cloud free trial ($300, 90 days), one VM in Mumbai running Docker Compose. Signup not confirmed yet, no VM created.
 - docker-compose.yml runs Postgres 18 and Redis 8.12 locally with health checks; data survives recreating the containers.
-- No application code yet. Node is still 21.5.0 (out of support).
-- Inventory schema written in db/migrations/001_inventory.sql and tested in a throwaway database. Not applied to the dev database yet: the migration runner comes with eval/setup.
-- Next: move to Node LTS, then eval/setup, atomic reserve, concurrency test, first deploy.
+- Dev machine is on Node 26.15.1 LTS. Node runs the .ts files directly; npm run typecheck checks types.
+- Inventory schema is in db/migrations/001_inventory.sql, applied with npm run migrate.
+- Inventory service has POST /api/eval/setup, with tests (npm test). Calling it again resets that product at that store.
+- Next: atomic reserve, concurrency test, first deploy.

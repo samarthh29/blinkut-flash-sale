@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    // Node runs our .ts files directly by ignoring the types,
+    // so tsc is only used to check them, not to build anything.
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "module": "nodenext",
+    "target": "esnext",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["src", "test"]
+}

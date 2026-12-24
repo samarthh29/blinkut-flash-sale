@@ -1,0 +1,12 @@
+import Fastify from "fastify";
+import { evalSetupRoute } from "./evalSetup.ts";
+
+// Builds the app without opening a port, so tests can call it directly.
+export function buildApp(options: { evalEnabled: boolean; logger: boolean }) {
+  const app = Fastify({ logger: options.logger });
+
+  // When the flag is off the route does not exist, so callers get a 404.
+  if (options.evalEnabled) evalSetupRoute(app);
+
+  return app;
+}
