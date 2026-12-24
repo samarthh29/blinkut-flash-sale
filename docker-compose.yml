@@ -1,0 +1,42 @@
+# Starts the two databases the services need.
+# ${NAME} values are read from the .env file next to this one.
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      # ":?" stops startup with this message if the value is missing.
+      POSTGRES_USER: ${POSTGRES_USER:?set it in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set it in .env}
+    ports:
+      # 127.0.0.1 = reachable from this machine only, never from the internet.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Data lives in a named volume, so it survives deleting the container.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # "$$" passes a plain "$" through, so the container reads its own variable.
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8.12-alpine
+    restart: unless-stopped
+    # Append-only file: write changes to disk, so a restart does not lose events.
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
+  redis-data:

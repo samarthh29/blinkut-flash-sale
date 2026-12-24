@@ -53,14 +53,15 @@ Inventory 20, saga 15, outbox 15. 10 each: architecture, spike protection, load 
 Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen: check current free tier limits first.
 
 ## Plan
-- Wed 23: schema, eval/setup, atomic reserve, concurrency test, first deploy
-- Thu 24: checkout saga, mock payment, webhook, idempotency, TTL sweeper
-- Fri 25: outbox, streams, catalog read model, notifications, replay, DLQ
-- Sat 26: spike protection, load test on live, logs, metrics, AI ops
-- Sun 27: docs, chaos test, final checks, submit by 8 PM
+- Thu 24: schema (stores need lat/lng), eval/setup, atomic reserve, concurrency test, first deploy
+- Fri 25: checkout saga, mock payment, webhook, idempotency, TTL sweeper. Extra: nearest store with stock, as a separate endpoint. Reserve must still return 409 when that store is sold out.
+- Sat 26: outbox, streams, catalog read model, notifications, replay. Extra: DLQ with replay tool, chaos test, restock suggestions
+- Sun 27: spike protection, load test on live, logs, metrics, AI ops, docs. Extra: Kubernetes manifests. Submit by 8 PM.
+- Rule: don't start a day's extras until its core works on the live link.
 
 ## Status
 - Repo created. WSL 3.0.5 and Docker Desktop working on the dev machine (hello-world container ran).
 - Hosting picked: Google Cloud free trial ($300, 90 days), one VM in Mumbai running Docker Compose. Signup not confirmed yet, no VM created.
+- docker-compose.yml runs Postgres 18 and Redis 8.12 locally with health checks; data survives recreating the containers.
 - No application code yet. Node is still 21.5.0 (out of support).
-- Next: move to Node LTS, start AI_USAGE.md, then schema, eval/setup, atomic reserve, concurrency test, first deploy.
+- Next: move to Node LTS, then schema, eval/setup, atomic reserve, concurrency test, first deploy.
