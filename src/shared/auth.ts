@@ -1,4 +1,4 @@
-import { SignJWT } from "jose";
+import { jwtVerify, SignJWT } from "jose";
 import { requireEnv } from "./env.ts";
 
 const secret = new TextEncoder().encode(requireEnv("AUTH_SECRET"));
@@ -12,4 +12,18 @@ export function createToken(userId: string): Promise<string> {
     .setIssuedAt()
     .setExpirationTime("7d")
     .sign(secret);
+}
+
+// Takes the "Authorization: Bearer <token>" header and returns the user's ID,
+// or null if the token is missing, changed or expired.
+export async function readUserId(header: string | undefined): Promise<string | null> {
+  if (!header?.startsWith("Bearer ")) return null;
+  try {
+    const { payload } = await jwtVerify(header.slice("Bearer ".length), secret, {
+      algorithms: ["HS256"],
+    });
+    return payload.sub ?? null;
+  } catch {
+    return null;
+  }
 }

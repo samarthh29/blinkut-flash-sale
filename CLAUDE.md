@@ -66,4 +66,5 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 - Dev machine is on Node 26.15.1 LTS. Node runs the .ts files directly; npm run typecheck checks types.
 - Inventory schema is in db/migrations/001_inventory.sql, applied with npm run migrate.
 - Inventory service has POST /api/eval/setup, with tests (npm test). Calling it again resets that product at that store.
-- Next: atomic reserve, concurrency test, first deploy.
+- POST /api/cart/reserve takes stock and saves the reservation in one SQL statement (src/inventory/reserve.ts), with tests. Not proven under heavy concurrency yet.
+- Next: concurrency test, first deploy.

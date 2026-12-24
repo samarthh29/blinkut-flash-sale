@@ -8,3 +8,4 @@ Tool: Claude Code (Anthropic).
 | 24 Dec 2026 | Wrote `docker-compose.yml` and `.env.example`, and explained them. |
 | 24 Dec 2026 | Wrote the inventory schema, tested its constraints, and explained it. |
 | 25 Dec 2026 | Moved the dev machine to Node LTS. Wrote the migration runner, `POST /api/eval/setup` and its tests, and explained them. |
+| 25 Dec 2026 | Wrote `POST /api/cart/reserve`, token checking and tests, and explained them. |
