@@ -64,4 +64,5 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 - Hosting picked: Google Cloud free trial ($300, 90 days), one VM in Mumbai running Docker Compose. Signup not confirmed yet, no VM created.
 - docker-compose.yml runs Postgres 18 and Redis 8.12 locally with health checks; data survives recreating the containers.
 - No application code yet. Node is still 21.5.0 (out of support).
-- Next: move to Node LTS, then schema, eval/setup, atomic reserve, concurrency test, first deploy.
+- Inventory schema written in db/migrations/001_inventory.sql and tested in a throwaway database. Not applied to the dev database yet: the migration runner comes with eval/setup.
+- Next: move to Node LTS, then eval/setup, atomic reserve, concurrency test, first deploy.
