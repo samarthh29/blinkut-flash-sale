@@ -3,14 +3,22 @@ import { requireEnv } from "./env.ts";
 
 // A pool keeps connections open and shares them between requests
 // (the same idea as HikariCP in Java).
-export const pool = new pg.Pool({
-  host: process.env.POSTGRES_HOST ?? "127.0.0.1",
-  port: Number(process.env.POSTGRES_PORT ?? 5432),
-  user: requireEnv("POSTGRES_USER"),
-  password: requireEnv("POSTGRES_PASSWORD"),
-  database: requireEnv("POSTGRES_DB"),
-  max: 20,
-});
+// A hosted database gives one DATABASE_URL. Our own Postgres uses separate settings.
+const connection = process.env.DATABASE_URL
+  ? { connectionString: process.env.DATABASE_URL }
+  : {
+      host: process.env.POSTGRES_HOST ?? "127.0.0.1",
+      port: Number(process.env.POSTGRES_PORT ?? 5432),
+      user: requireEnv("POSTGRES_USER"),
+      password: requireEnv("POSTGRES_PASSWORD"),
+      database: requireEnv("POSTGRES_DB"),
+    };
+
+export const pool = new pg.Pool({ ...connection, max: 20 });
+
+// The database can close a connection nobody is using, for example when it restarts.
+// The pool opens a new one when needed, but without this listener Node would crash.
+pool.on("error", (error) => console.error("Idle database connection closed:", error.message));
 
 // Runs all the work in one transaction: everything is saved, or nothing is.
 export async function inTransaction<T>(work: (db: pg.PoolClient) => Promise<T>): Promise<T> {

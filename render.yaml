@@ -1,0 +1,25 @@
+# Tells Render how to run the project. It redeploys on every push to main.
+services:
+  - type: web
+    name: blinkut-flash-sale
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      # "sync: false" makes Render ask for the value, so it never lives in the repo.
+      - key: DATABASE_URL
+        sync: false
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      # Render creates these random values itself.
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: SERVICE_TOKEN
+        generateValue: true
+      - key: EVAL_ENABLED
+        value: "true"
+      - key: PAYMENT_DELAY_MS
+        value: "1000"
+      - key: PAYMENT_FAILURE_RATE
+        value: "0.02"

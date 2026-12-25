@@ -10,7 +10,9 @@ services:
     ports: !reset []
 
   inventory:
-    build: .
+    build:
+      context: .
+      target: services
     restart: unless-stopped
     # Update the tables, then start. "exec" lets the server receive Docker's stop signal.
     command: ["sh", "-c", "node src/inventory/migrate.ts && exec node src/inventory/server.ts"]
@@ -34,7 +36,9 @@ services:
       retries: 10
 
   checkout:
-    build: .
+    build:
+      context: .
+      target: services
     restart: unless-stopped
     command: ["node", "src/checkout/server.ts"]
     environment:
@@ -61,7 +65,9 @@ services:
 
   # The mock payment provider. It sends its webhooks to checkout.
   payment:
-    build: .
+    build:
+      context: .
+      target: services
     restart: unless-stopped
     command: ["node", "src/payment/server.ts"]
     environment:

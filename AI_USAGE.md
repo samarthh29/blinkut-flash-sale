@@ -15,3 +15,4 @@ Tool: Claude Code (Anthropic).
 | 25 Dec 2026 | Wrote the TTL sweeper and its tests. |
 | 25 Dec 2026 | Wrote the checkout service (orders, Idempotency-Key) and its tests. |
 | 25 Dec 2026 | Wrote the mock payment provider, signed webhook, saga (confirm, release, refund, timeouts), tests, OpenAPI file and README. |
+| 25 Dec 2026 | Made all services run in one free container (allInOne.ts, render.yaml, Dockerfile stage) and tested it at 512 MB and 0.1 CPU. |

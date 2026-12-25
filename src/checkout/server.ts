@@ -1,5 +1,5 @@
-import { pool } from "../shared/db.ts";
 import { numberEnv } from "../shared/env.ts";
+import { onShutdown } from "../shared/shutdown.ts";
 import { buildApp } from "./app.ts";
 import { createClients } from "./clients.ts";
 import { startWorker } from "./saga.ts";
@@ -18,9 +18,4 @@ await app.listen({
 const stopWorker = startWorker(clients, timeoutSeconds, app.log);
 
 // When asked to stop, finish the current requests and worker run before exiting.
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.once(signal, async () => {
-    await Promise.all([app.close(), stopWorker()]);
-    await pool.end();
-  });
-}
+onShutdown(() => Promise.all([app.close(), stopWorker()]));

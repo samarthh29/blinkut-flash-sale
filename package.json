@@ -14,7 +14,7 @@
     "typecheck": "tsc",
     "test": "node --env-file-if-exists=.env --test --test-timeout=30000 \"test/**/*.test.ts\"",
     "test:live": "node scripts/liveOversellTest.ts",
-    "deploy": "git push && ssh blinkut \"cd blinkut-flash-sale && git pull --ff-only && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --wait\""
+    "deploy": "git push"
   },
   "dependencies": {
     "fastify": "^5.12.10",

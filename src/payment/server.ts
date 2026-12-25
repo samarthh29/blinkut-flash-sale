@@ -1,4 +1,5 @@
 import { numberEnv } from "../shared/env.ts";
+import { onShutdown } from "../shared/shutdown.ts";
 import { buildApp } from "./app.ts";
 
 const app = buildApp({
@@ -13,10 +14,5 @@ await app.listen({
   port: Number(process.env.PORT ?? 3002),
 });
 
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.once(signal, async () => {
-    await app.close();
-    // Payments still waiting are dropped. Checkout's payment timeout handles those orders.
-    process.exit(0);
-  });
-}
+// Payments still waiting are dropped. Checkout's payment timeout handles those orders.
+onShutdown(() => app.close());
