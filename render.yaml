@@ -36,6 +36,8 @@ services:
         generateValue: true
       - key: SERVICE_TOKEN
         generateValue: true
+      - key: ADMIN_TOKEN
+        generateValue: true
       - key: EVAL_ENABLED
         value: "true"
       - key: PAYMENT_DELAY_MS

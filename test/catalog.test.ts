@@ -11,7 +11,13 @@ import type { Event } from "../src/shared/outbox.ts";
 import { connectRedis } from "../src/shared/redis.ts";
 import { deleteTestData, newTestIds } from "./helpers.ts";
 
-const catalog = buildCatalog({ logger: false });
+// Stands in for inventory: "replay" sends whatever a test put in this list.
+let history: Event[] = [];
+const replay = async () => {
+  await send(history);
+  return history.length;
+};
+const catalog = buildCatalog({ replay, adminToken: "test-admin", logger: false });
 const inventory = buildInventory({ evalEnabled: true, logger: false });
 const redis = connectRedis(console);
 let ids: { store_id: string; product_id: string };
@@ -20,6 +26,7 @@ let stream: string;
 beforeEach(() => {
   ids = newTestIds();
   stream = `test-stream-${randomUUID()}`;
+  history = [];
 });
 
 after(async () => {
@@ -48,7 +55,8 @@ const send = (events: Event[]) => sendToStream(redis, stream)(events);
 
 // Reads until the group exists and one batch has been handled.
 async function consume(handle = applyStockEvents) {
-  while ((await consumeBatch(redis, stream, "catalog", handle)) === 0);
+  const consumer = { stream, group: "catalog", handle, onNewGroup: replay };
+  while ((await consumeBatch(redis, consumer)) === 0);
 }
 
 test("real stock changes show up in the product list", async (t) => {
@@ -104,15 +112,16 @@ test("events are read again after a crash", async (t) => {
   await consume();
   assert.equal((await products())[0].available, 9);
   // Everything is acked now, so nothing comes back.
-  assert.equal(await consumeBatch(redis, stream, "catalog", applyStockEvents), 0);
+  assert.equal(await consumeBatch(redis, { stream, group: "catalog", handle: applyStockEvents }), 0);
 });
 
-test("the reader carries on after Redis loses its data", async (t) => {
+test("after Redis loses its data, a replay brings back events we never read", async (t) => {
   t.after(() => Promise.all([redis.del(stream), deleteTestData(ids.store_id, ids.product_id)]));
   await send([event(1, 10)]);
   await consume();
-  await redis.del(stream); // Stream and group are both gone.
   await send([event(2, 9)]);
+  await redis.del(stream); // Stream and group are gone, and version 2 was never read.
+  history = [event(1, 10), event(2, 9)];
   await consume();
   assert.equal((await products())[0].available, 9);
 });

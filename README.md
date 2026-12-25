@@ -22,7 +22,7 @@ Built for India AI Open, Round 2.
 | M1 API docs, event schemas, auth | Partly: [OpenAPI](docs/openapi.yaml), user tokens and service tokens. [AsyncAPI](docs/asyncapi.yaml) for events so far. |
 | M2 Reserve, confirm, release, TTL | Done, live |
 | M3 Checkout saga | Done, live |
-| M4 Outbox, read model, replay | Partly: stock events go through an outbox to a Redis stream. The catalog reads them into its own product list. Replay and notifications not started. |
+| M4 Outbox, read model, replay | Partly: stock events go through an outbox to a Redis stream. The catalog reads them into its own product list. Events can be replayed. Notifications not started. |
 | M5 Spike protection | Not started |
 | M6 Load test | Not started. An oversell test exists (`npm run test:live`). |
 | M7 Observability, AI ops | Not started |
@@ -118,6 +118,16 @@ If Redis is down, buying still works and the events wait. `/health` shows how ma
 
 The catalog reads the stream and keeps its own product list. An event can arrive twice, so every
 event has a version and the catalog skips any version it has already passed.
+
+**Replay:** the outbox keeps every event, so the product lists can be rebuilt from nothing:
+
+```
+npm run rebuild -- http://localhost
+```
+
+This needs `ADMIN_TOKEN` in `.env` to match the server's. New events go ahead of replayed ones,
+so buying and current stock are not held up. If Redis loses its data, the catalog asks for a
+replay by itself.
 Schemas are in [docs/asyncapi.yaml](docs/asyncapi.yaml).
 
 ## AI usage

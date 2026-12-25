@@ -19,3 +19,4 @@ Tool: Claude Code (Anthropic).
 | 26 Dec 2026 | Guided the Neon and Render setup, tested the live link, and made `/health` show the running commit. |
 | 26 Dec 2026 | Wrote the outbox (triggers, publisher to Redis Streams), its tests and the AsyncAPI file. |
 | 26 Dec 2026 | Wrote the catalog service, the stream consumer and their tests. |
+| 26 Dec 2026 | Wrote event replay and the catalog rebuild command. Found and fixed gateway 502s under load and too many test connections. |

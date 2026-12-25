@@ -3,6 +3,7 @@ import { pool } from "../shared/db.ts";
 import { healthRoute } from "../shared/health.ts";
 import { evalSetupRoute } from "./evalSetup.ts";
 import { readReservationRoute } from "./readReservation.ts";
+import { replayRoute } from "./replay.ts";
 import { reserveRoute } from "./reserve.ts";
 import { settleRoutes } from "./settle.ts";
 
@@ -22,6 +23,7 @@ export function buildApp(options: { evalEnabled: boolean; logger: boolean }) {
   reserveRoute(app);
   readReservationRoute(app);
   settleRoutes(app);
+  replayRoute(app);
 
   return app;
 }

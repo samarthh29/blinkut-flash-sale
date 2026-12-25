@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, beforeEach, test } from "node:test";
 import { buildApp } from "../src/inventory/app.ts";
+import { replayEvents } from "../src/inventory/replay.ts";
 import { inTransaction, pool } from "../src/shared/db.ts";
 import { publishBatch, sendToStream } from "../src/shared/outbox.ts";
 import type { Event } from "../src/shared/outbox.ts";
@@ -117,4 +118,28 @@ test("a crash after sending repeats events but never loses them", async () => {
   assert.equal(sentAgain.length, 2);
   assert.ok(sentBefore.every((id) => sentAgain.includes(id)));
   assert.ok((await saved()).every((row) => row.published_at !== null));
+});
+
+test("a replay sends every event again, with the same IDs and order", async () => {
+  await reserve(1);
+  await reserve(2);
+  const received: Event[] = [];
+  const collect = async (events: Event[]) => received.push(...events);
+  await publishAll(collect);
+  const first = ours(received);
+  received.length = 0;
+
+  await replayEvents();
+  await reserve(3); // Someone buys during the replay.
+  await publishAll(collect);
+  const again = ours(received);
+  assert.equal(first.length, 3);
+  assert.equal(again.length, 4);
+  assert.equal(again[0]!.data.available, 14); // The new event did not have to wait.
+  assert.deepEqual(again.slice(1), first);
+});
+
+test("only our own services can start a replay", async () => {
+  const response = await app.inject({ method: "POST", url: "/internal/events/replay" });
+  assert.equal(response.statusCode, 401);
 });

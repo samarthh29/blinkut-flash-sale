@@ -16,7 +16,8 @@ export interface Event {
 
 type Send = (events: Event[]) => Promise<unknown>;
 
-// Sends one batch of waiting events, oldest first, and returns how many it sent.
+// Sends one batch of waiting events and returns how many it sent. Oldest first, but new events
+// go before replayed ones, so a long replay never holds up news about current sales.
 //
 // Send first, mark as sent second. If we crash in between, the batch is sent again after
 // the restart. So an event can arrive twice but is never lost ("at least once").
@@ -31,7 +32,7 @@ export async function publishBatch(schema: "inventory", send: Send): Promise<num
 
     const waiting = await db.query(
       `SELECT id, type, data, created_at FROM ${schema}.outbox
-       WHERE published_at IS NULL ORDER BY id LIMIT $1`,
+       WHERE published_at IS NULL ORDER BY replayed, id LIMIT $1`,
       [BATCH_SIZE],
     );
     if (waiting.rows.length === 0) return 0;

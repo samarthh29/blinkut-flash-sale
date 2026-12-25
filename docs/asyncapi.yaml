@@ -7,7 +7,8 @@ info:
     Every stream entry has one field, "event", holding the JSON described here.
 
     Delivery is at least once: an event can arrive twice, so readers must cope with repeats.
-    For one product at one store, events arrive in order. After a repeat, an older version can
+    For one product at one store, new events arrive in order. A replay sends old events again,
+    with the same event_id and version, and new events go ahead of them. After a repeat, an older version can
     follow a newer one, so readers must ignore any version they have already passed.
 defaultContentType: application/json
 channels:

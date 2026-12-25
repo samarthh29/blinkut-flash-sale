@@ -1,18 +1,30 @@
+# How to pass a request to one of our services. In a rush, extra requests wait for one of
+# 100 shared connections. Opening one per buyer overloads the service, and buyers get a 502.
+(service) {
+	reverse_proxy {args[0]} {
+		transport http {
+			max_conns_per_host 100
+			dial_timeout 30s
+		}
+	}
+}
+
 # Only the paths listed here are public. Everything else gets a 404,
 # including /internal/..., which only our own services may call.
 :{$PORT:80} {
 	@checkout path /api/checkout /api/orders/* /api/payments/webhook
 	handle @checkout {
-		reverse_proxy {$CHECKOUT_HOST:checkout}:3001
+		import service {$CHECKOUT_HOST:checkout}:3001
 	}
-	handle /api/stores/* {
-		reverse_proxy {$CATALOG_HOST:catalog}:3003
+	@catalog path /api/stores/* /api/admin/catalog/*
+	handle @catalog {
+		import service {$CATALOG_HOST:catalog}:3003
 	}
 	handle /api/* {
-		reverse_proxy {$INVENTORY_HOST:inventory}:3000
+		import service {$INVENTORY_HOST:inventory}:3000
 	}
 	handle /health {
-		reverse_proxy {$INVENTORY_HOST:inventory}:3000
+		import service {$INVENTORY_HOST:inventory}:3000
 	}
 	handle {
 		respond 404

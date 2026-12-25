@@ -73,6 +73,9 @@ services:
     environment:
       HOST: 0.0.0.0
       REDIS_HOST: redis
+      INVENTORY_URL: http://inventory:3000
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?set it in .env}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
       POSTGRES_HOST: postgres
       POSTGRES_USER: ${POSTGRES_USER:?set it in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}

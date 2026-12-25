@@ -1,27 +1,6 @@
 // How checkout talks to the inventory service and the payment provider.
 import type { Reservation } from "../inventory/readReservation.ts";
-import { requireEnv } from "../shared/env.ts";
-
-const TIMEOUT_MS = 3000;
-const serviceToken = requireEnv("SERVICE_TOKEN");
-
-// Every call has a time limit, so a slow service can never make checkout wait forever.
-// Throws if the service is down, or gives an answer that is not in "expected".
-async function call(method: string, url: string, expected: number[], body?: object) {
-  const response = await fetch(url, {
-    method,
-    headers: {
-      "x-service-token": serviceToken,
-      ...(body && { "content-type": "application/json" }),
-    },
-    body: body && JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (!expected.includes(response.status)) {
-    throw new Error(`${method} ${url} answered ${response.status}`);
-  }
-  return response;
-}
+import { call } from "../shared/serviceCall.ts";
 
 export type Clients = ReturnType<typeof createClients>;
 

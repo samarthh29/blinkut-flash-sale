@@ -87,6 +87,30 @@ paths:
                         available: { type: integer }
                         updated_at: { type: string, format: date-time, description: When the stock last changed }
 
+  /api/admin/catalog/rebuild:
+    post:
+      summary: Rebuild the product lists from events
+      description: >
+        For the project owner. Deletes the catalog's copy and sends every stock event again.
+        Product lists are incomplete for a short while. Reserving is not affected.
+        Exists only when ADMIN_TOKEN is set.
+      operationId: rebuildCatalog
+      tags: [Admin]
+      security:
+        - adminToken: []
+      responses:
+        "202":
+          description: Rebuilding
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [products_deleted, events_replayed]
+                properties:
+                  products_deleted: { type: integer }
+                  events_replayed: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   /api/cart/reserve:
     post:
       summary: Hold units for a few minutes
@@ -233,6 +257,7 @@ paths:
 components:
   securitySchemes:
     userToken: { type: http, scheme: bearer, bearerFormat: JWT }
+    adminToken: { type: apiKey, in: header, name: X-Admin-Token }
     webhookSignature:
       type: apiKey
       in: header
