@@ -61,7 +61,7 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 
 ## Status
 - Repo created. WSL 3.0.5 and Docker Desktop working on the dev machine (hello-world container ran).
-- Hosting decision (25 Dec): free only, no spending. Render (web service, Singapore, 512 MB, 0.1 CPU) plus Neon Postgres (Singapore). Accounts not created yet. Render sleeps after 15 idle minutes and takes about a minute to wake. Neon allows 100 CU-hours a month (400 hours at 0.25 CU), and our background loops keep it awake while Render is awake, so do not ping the site around the clock.
+- Hosting decision (25 Dec): free only, no spending. Render (web service, Singapore, 512 MB, 0.1 CPU) plus Neon Postgres (Singapore). LIVE since 26 Dec at https://blinkut-flash-sale-is9m.onrender.com. Render sleeps after 15 idle minutes and takes about a minute to wake. Neon allows 100 CU-hours a month (400 hours at 0.25 CU), and our background loops keep it awake while Render is awake, so do not ping the site around the clock.
 - Free hosting setup: render.yaml and the last stage of the Dockerfile. src/allInOne.ts runs all services in one process on separate ports, with Caddy in front. Tested on the dev machine at 512 MB and 0.1 CPU: 500 reserves for 100 units took 16 s, exactly 100 succeeded, 100 MB used. docker-compose.prod.yml still runs each service in its own container. Only the gateway is public in both.
 - npm run test:live -- https://<address> runs 500 reserves for 100 units over real HTTP. npm run deploy is a git push: Render redeploys on every push to main once connected.
 - docker-compose.yml runs Postgres 18 and Redis 8.12 locally with health checks; data survives recreating the containers.
@@ -76,4 +76,5 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 - Mock payment provider is src/payment (port 3002). Settings: PAYMENT_DELAY_MS, PAYMENT_FAILURE_RATE, PAYMENT_TIMEOUT_SECONDS. Force a failure with the header X-Mock-Payment: fail on checkout.
 - The brief gives no webhook body format, so src/checkout/webhookFormat.ts accepts the common field names. Unknown statuses get a 400.
 - docs/openapi.yaml and README.md cover every endpoint so far. Keep them updated with each piece.
-- Next: create the Neon and Render accounts and deploy. Then Saturday's outbox and events, with nearest store as an extra once the core is live. Redeploy after each piece.
+- Checked live on 26 Dec: 500 reserves for 100 units gave exactly 100 (9 s), normal order CONFIRMED, forced failure FAILED, unsigned webhook 401, /internal 404. /health shows the running commit.
+- Next: Saturday's outbox and events, with nearest store as an extra once the core is live. Redeploy after each piece.

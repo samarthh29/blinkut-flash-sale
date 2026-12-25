@@ -6,6 +6,8 @@ info:
     Reserve stock, check out, and follow the order until it is paid.
     Paths under /internal are only for our own services and are not reachable from outside.
 servers:
+  - url: https://blinkut-flash-sale-is9m.onrender.com
+    description: Live
   - url: http://localhost
     description: Local copy of the server setup
 security:

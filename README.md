@@ -3,7 +3,7 @@
 Backend for a flash sale across 500 dark stores that never sells more than it has.
 Built for India AI Open, Round 2.
 
-**Live link:** not deployed yet.
+**Live link:** https://blinkut-flash-sale-is9m.onrender.com (free hosting: after 15 idle minutes the first request takes about a minute)
 
 ## Services
 
@@ -19,14 +19,14 @@ Built for India AI Open, Round 2.
 | Item | Status |
 |---|---|
 | M1 API docs, event schemas, auth | Partly: [OpenAPI](docs/openapi.yaml), user tokens and service tokens. Broker event schemas not started. |
-| M2 Reserve, confirm, release, TTL | Done |
-| M3 Checkout saga | Done |
+| M2 Reserve, confirm, release, TTL | Done, live |
+| M3 Checkout saga | Done, live |
 | M4 Outbox, read model, replay | Not started |
 | M5 Spike protection | Not started |
 | M6 Load test | Not started. An oversell test exists (`npm run test:live`). |
 | M7 Observability, AI ops | Not started |
 
-"Done" means built and tested on the dev machine. Nothing is on a live link yet.
+"Live" means it was also checked on the live link. There, 500 buyers for 100 units gave exactly 100 reservations.
 
 ## Setup
 
