@@ -1,0 +1,13 @@
+# Only the paths listed here are public. Everything else gets a 404,
+# including /internal/..., which only our own services may call.
+:80 {
+	handle /api/* {
+		reverse_proxy inventory:3000
+	}
+	handle /health {
+		reverse_proxy inventory:3000
+	}
+	handle {
+		respond 404
+	}
+}

@@ -9,7 +9,9 @@
     "migrate": "node --env-file-if-exists=.env src/inventory/migrate.ts",
     "start:inventory": "node --env-file-if-exists=.env src/inventory/server.ts",
     "typecheck": "tsc",
-    "test": "node --env-file-if-exists=.env --test \"test/**/*.test.ts\""
+    "test": "node --env-file-if-exists=.env --test \"test/**/*.test.ts\"",
+    "test:live": "node scripts/liveOversellTest.ts",
+    "deploy": "git push && ssh blinkut \"cd blinkut-flash-sale && git pull --ff-only && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --wait\""
   },
   "dependencies": {
     "fastify": "^5.12.10",
