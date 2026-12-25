@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import { evalSetupRoute } from "./evalSetup.ts";
 import { reserveRoute } from "./reserve.ts";
+import { settleRoutes } from "./settle.ts";
 
 // Builds the app without opening a port, so tests can call it directly.
 export function buildApp(options: { evalEnabled: boolean; logger: boolean }) {
@@ -9,6 +10,7 @@ export function buildApp(options: { evalEnabled: boolean; logger: boolean }) {
   // When the flag is off the route does not exist, so callers get a 404.
   if (options.evalEnabled) evalSetupRoute(app);
   reserveRoute(app);
+  settleRoutes(app);
 
   return app;
 }

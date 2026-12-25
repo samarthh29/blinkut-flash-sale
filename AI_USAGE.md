@@ -10,3 +10,4 @@ Tool: Claude Code (Anthropic).
 | 25 Dec 2026 | Moved the dev machine to Node LTS. Wrote the migration runner, `POST /api/eval/setup` and its tests, and explained them. |
 | 25 Dec 2026 | Wrote `POST /api/cart/reserve`, token checking and tests, and explained them. |
 | 25 Dec 2026 | Wrote the 500-buyer concurrency test, and checked that it fails against a read-then-write version of reserve. |
+| 25 Dec 2026 | Wrote confirm and release for reservations, the service token check, and tests. |

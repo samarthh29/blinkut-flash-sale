@@ -61,10 +61,11 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 
 ## Status
 - Repo created. WSL 3.0.5 and Docker Desktop working on the dev machine (hello-world container ran).
-- Hosting picked: Google Cloud free trial ($300, 90 days), one VM in Mumbai running Docker Compose. Trial not active yet as of 25 Dec, no VM created. This blocks the first deploy.
+- Hosting not settled as of 25 Dec. Google Cloud wanted a Rs 1,000 prepayment, and AWS showed no free plan. Next choice: DigitalOcean trial (needs a card), otherwise Render + Neon (no card). Decide by Saturday evening.
 - docker-compose.yml runs Postgres 18 and Redis 8.12 locally with health checks; data survives recreating the containers.
 - Dev machine is on Node 26.15.1 LTS. Node runs the .ts files directly; npm run typecheck checks types.
 - Inventory schema is in db/migrations/001_inventory.sql, applied with npm run migrate.
 - Inventory service has POST /api/eval/setup, with tests (npm test). Calling it again resets that product at that store.
 - POST /api/cart/reserve takes stock and saves the reservation in one SQL statement (src/inventory/reserve.ts), with tests. test/concurrency.test.ts sends 500 reserves at once for 100 units: exactly 100 succeed. It runs in-process with 20 database connections, so load over real HTTP is still to be tested.
-- Next: first deploy (needs the Google Cloud trial), then the checkout saga.
+- Internal routes POST /internal/reservations/:id/confirm and /release (src/inventory/settle.ts) end a hold exactly once and are safe to repeat. They need the X-Service-Token header (SERVICE_TOKEN in .env). Tested, including both at once.
+- Next: TTL sweeper, then checkout and orders, then mock payment and webhook. First deploy once hosting is settled.
