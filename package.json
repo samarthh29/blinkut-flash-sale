@@ -9,6 +9,7 @@
     "migrate": "node --env-file-if-exists=.env src/inventory/migrate.ts",
     "start:inventory": "node --env-file-if-exists=.env src/inventory/server.ts",
     "start:checkout": "node --env-file-if-exists=.env src/checkout/server.ts",
+    "start:catalog": "node --env-file-if-exists=.env src/catalog/server.ts",
     "start:payment": "node --env-file-if-exists=.env src/payment/server.ts",
     "webhook": "node --env-file-if-exists=.env scripts/sendWebhook.ts",
     "typecheck": "tsc",

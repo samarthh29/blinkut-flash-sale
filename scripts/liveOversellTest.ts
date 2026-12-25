@@ -45,3 +45,19 @@ assert.equal(winners.length, STOCK);
 assert.equal(soldOut.length, BUYERS - STOCK);
 assert.equal(new Set(winners.map((reply) => reply.id)).size, STOCK, "reservation IDs must be unique");
 console.log("PASS: exactly 100 of 500 succeeded, so nothing was oversold");
+
+// The app's product list is updated from events, so it may need a moment to show 0 left.
+const MAX_WAIT_SECONDS = 15;
+const waitStart = performance.now();
+let waited = 0;
+let shown: number | undefined;
+do {
+  const response = await fetch(`${baseUrl}/api/stores/${item.store_id}/products`);
+  const list = (await response.json()) as { products?: { available: number }[] };
+  shown = list.products?.[0]?.available;
+  waited = (performance.now() - waitStart) / 1000;
+  if (shown !== 0) await new Promise((resolve) => setTimeout(resolve, 100));
+} while (shown !== 0 && waited < MAX_WAIT_SECONDS);
+
+assert.equal(shown, 0, `the product list still shows ${shown} after ${MAX_WAIT_SECONDS}s`);
+console.log(`PASS: the product list showed 0 left ${waited.toFixed(1)}s after the last reply`);

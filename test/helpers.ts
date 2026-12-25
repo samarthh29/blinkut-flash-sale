@@ -19,6 +19,7 @@ export async function readStock(store_id: string, product_id: string) {
 }
 
 export async function deleteTestData(store_id: string, product_id: string): Promise<void> {
+  await pool.query("DELETE FROM catalog.products WHERE store_id = $1", [store_id]);
   await pool.query("DELETE FROM inventory.outbox WHERE data->>'store_id' = $1", [store_id]);
   await pool.query("DELETE FROM inventory.reservations WHERE store_id = $1", [store_id]);
   await pool.query("DELETE FROM inventory.stock WHERE store_id = $1", [store_id]);

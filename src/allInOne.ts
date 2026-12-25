@@ -9,12 +9,20 @@ delete process.env.PORT;
 await import("./payment/server.ts");
 await import("./inventory/server.ts");
 await import("./checkout/server.ts");
+await import("./catalog/server.ts");
 
 // Start the gateway last, so nothing is public until the services are ready.
 const local = "127.0.0.1";
 const gateway = spawn("caddy", ["run", "--config", "deploy/Caddyfile"], {
   // Only what it needs: the gateway never sees our secrets.
-  env: { PATH: process.env.PATH, HOME: "/tmp", PORT: publicPort, INVENTORY_HOST: local, CHECKOUT_HOST: local },
+  env: {
+    PATH: process.env.PATH,
+    HOME: "/tmp",
+    PORT: publicPort,
+    INVENTORY_HOST: local,
+    CHECKOUT_HOST: local,
+    CATALOG_HOST: local,
+  },
   stdio: "inherit",
 });
 

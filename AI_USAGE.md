@@ -18,3 +18,4 @@ Tool: Claude Code (Anthropic).
 | 25 Dec 2026 | Made all services run in one free container (allInOne.ts, render.yaml, Dockerfile stage) and tested it at 512 MB and 0.1 CPU. |
 | 26 Dec 2026 | Guided the Neon and Render setup, tested the live link, and made `/health` show the running commit. |
 | 26 Dec 2026 | Wrote the outbox (triggers, publisher to Redis Streams), its tests and the AsyncAPI file. |
+| 26 Dec 2026 | Wrote the catalog service, the stream consumer and their tests. |

@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, beforeEach, test } from "node:test";
+import { buildApp as buildCatalog } from "../src/catalog/app.ts";
+import { applyStockEvents } from "../src/catalog/applyEvents.ts";
+import { buildApp as buildInventory } from "../src/inventory/app.ts";
+import { consumeBatch } from "../src/shared/consumer.ts";
+import { pool } from "../src/shared/db.ts";
+import { sendToStream } from "../src/shared/outbox.ts";
+import type { Event } from "../src/shared/outbox.ts";
+import { connectRedis } from "../src/shared/redis.ts";
+import { deleteTestData, newTestIds } from "./helpers.ts";
+
+const catalog = buildCatalog({ logger: false });
+const inventory = buildInventory({ evalEnabled: true, logger: false });
+const redis = connectRedis(console);
+let ids: { store_id: string; product_id: string };
+let stream: string;
+
+beforeEach(() => {
+  ids = newTestIds();
+  stream = `test-stream-${randomUUID()}`;
+});
+
+after(async () => {
+  await redis.close();
+  await catalog.close();
+  await inventory.close();
+  await pool.end();
+});
+
+function event(version: number, available: number): Event {
+  return {
+    event_id: `test-${version}`,
+    type: "StockChanged",
+    occurred_at: new Date().toISOString(),
+    data: { ...ids, product_name: "Milk", price_paise: 5000, available, version },
+  };
+}
+
+async function products(store_id = ids.store_id) {
+  const response = await catalog.inject({ url: `/api/stores/${store_id}/products` });
+  assert.equal(response.statusCode, 200);
+  return response.json().products;
+}
+
+const send = (events: Event[]) => sendToStream(redis, stream)(events);
+
+// Reads until the group exists and one batch has been handled.
+async function consume(handle = applyStockEvents) {
+  while ((await consumeBatch(redis, stream, "catalog", handle)) === 0);
+}
+
+test("real stock changes show up in the product list", async (t) => {
+  t.after(() => Promise.all([redis.del(stream), deleteTestData(ids.store_id, ids.product_id)]));
+  const setup = await inventory.inject({
+    method: "POST",
+    url: "/api/eval/setup",
+    body: { ...ids, stock: 10, users: 1 },
+  });
+  await inventory.inject({
+    method: "POST",
+    url: "/api/cart/reserve",
+    headers: { authorization: `Bearer ${setup.json().users[0].token}` },
+    body: { ...ids, qty: 4 },
+  });
+
+  // Take our events from the outbox. outbox.test.ts covers the publisher itself.
+  const { rows } = await pool.query(
+    "SELECT type, data, created_at AS occurred_at FROM inventory.outbox WHERE data->>'store_id' = $1 ORDER BY id",
+    [ids.store_id],
+  );
+  await send(rows);
+  await consume();
+
+  const [product, ...others] = await products();
+  assert.equal(others.length, 0);
+  assert.equal(product.product_id, ids.product_id);
+  assert.equal(product.available, 6);
+  assert.equal(product.price_paise, 10_000);
+  assert.deepEqual(await products("no-such-store"), []);
+});
+
+test("repeated and late events change nothing", async (t) => {
+  t.after(() => deleteTestData(ids.store_id, ids.product_id));
+  await applyStockEvents([event(1, 10), event(3, 8), event(2, 9)]); // Out of order in one batch.
+  assert.equal((await products())[0].available, 8);
+  await applyStockEvents([event(2, 9)]); // Late.
+  await applyStockEvents([event(3, 8)]); // Repeated.
+  assert.equal((await products())[0].available, 8);
+  await applyStockEvents([event(4, 7)]);
+  assert.equal((await products())[0].available, 7);
+});
+
+test("events are read again after a crash", async (t) => {
+  t.after(() => Promise.all([redis.del(stream), deleteTestData(ids.store_id, ids.product_id)]));
+  await send([event(1, 10), event(2, 9)]);
+  const crash = async () => {
+    throw new Error("crash before the ack");
+  };
+  await assert.rejects(consume(crash), /crash/);
+  assert.deepEqual(await products(), []);
+
+  await consume();
+  assert.equal((await products())[0].available, 9);
+  // Everything is acked now, so nothing comes back.
+  assert.equal(await consumeBatch(redis, stream, "catalog", applyStockEvents), 0);
+});
+
+test("the reader carries on after Redis loses its data", async (t) => {
+  t.after(() => Promise.all([redis.del(stream), deleteTestData(ids.store_id, ids.product_id)]));
+  await send([event(1, 10)]);
+  await consume();
+  await redis.del(stream); // Stream and group are both gone.
+  await send([event(2, 9)]);
+  await consume();
+  assert.equal((await products())[0].available, 9);
+});

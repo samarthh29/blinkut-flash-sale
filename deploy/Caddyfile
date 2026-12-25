@@ -5,6 +5,9 @@
 	handle @checkout {
 		reverse_proxy {$CHECKOUT_HOST:checkout}:3001
 	}
+	handle /api/stores/* {
+		reverse_proxy {$CATALOG_HOST:catalog}:3003
+	}
 	handle /api/* {
 		reverse_proxy {$INVENTORY_HOST:inventory}:3000
 	}

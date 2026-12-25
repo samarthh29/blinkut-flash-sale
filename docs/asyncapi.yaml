@@ -20,6 +20,10 @@ operations:
   publishStockEvents:
     action: send
     channel: { $ref: "#/channels/stockEvents" }
+  readStockEvents:
+    action: receive
+    channel: { $ref: "#/channels/stockEvents" }
+    description: The catalog service, consumer group "catalog".
 components:
   messages:
     StockChanged:

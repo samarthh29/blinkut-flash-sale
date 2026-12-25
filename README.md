@@ -12,6 +12,7 @@ Built for India AI Open, Round 2.
 | inventory | 3000 | Owns the stock. Holds units, sells them, or gives them back. |
 | checkout | 3001 | Turns a hold into an order and runs the payment steps. |
 | payment | 3002 | Mock payment provider. Sends signed webhooks after a delay. |
+| catalog | 3003 | Lists products from its own copy of the stock, updated from events. |
 | gateway | 80 | On the server, the only part reachable from outside. |
 
 ## Feature status
@@ -21,7 +22,7 @@ Built for India AI Open, Round 2.
 | M1 API docs, event schemas, auth | Partly: [OpenAPI](docs/openapi.yaml), user tokens and service tokens. [AsyncAPI](docs/asyncapi.yaml) for events so far. |
 | M2 Reserve, confirm, release, TTL | Done, live |
 | M3 Checkout saga | Done, live |
-| M4 Outbox, read model, replay | Partly: stock events go through an outbox to a Redis stream. Read model, consumers and replay not started. |
+| M4 Outbox, read model, replay | Partly: stock events go through an outbox to a Redis stream. The catalog reads them into its own product list. Replay and notifications not started. |
 | M5 Spike protection | Not started |
 | M6 Load test | Not started. An oversell test exists (`npm run test:live`). |
 | M7 Observability, AI ops | Not started |
@@ -36,7 +37,7 @@ You need Node 26 and Docker.
 2. `npm install`
 3. `docker compose up -d --wait` starts Postgres and Redis.
 4. `npm run migrate` creates the tables.
-5. In three terminals: `npm run start:inventory`, `npm run start:checkout`, `npm run start:payment`
+5. In four terminals: `npm run start:inventory`, `npm run start:checkout`, `npm run start:catalog`, `npm run start:payment`
 
 `npm test` runs all the tests. To run everything in containers like the server does:
 
@@ -114,6 +115,9 @@ and never confirms an order. Sending a webhook twice is safe.
 A database trigger saves an event in `inventory.outbox` in the same transaction as every stock
 change. A worker then sends waiting events to the Redis stream `stock-events`, oldest first.
 If Redis is down, buying still works and the events wait. `/health` shows how many are waiting.
+
+The catalog reads the stream and keeps its own product list. An event can arrive twice, so every
+event has a version and the catalog skips any version it has already passed.
 Schemas are in [docs/asyncapi.yaml](docs/asyncapi.yaml).
 
 ## AI usage

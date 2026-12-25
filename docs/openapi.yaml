@@ -53,6 +53,40 @@ paths:
                         token: { type: string, description: Send it as "Authorization Bearer token" }
         "400": { $ref: "#/components/responses/BadRequest" }
 
+  /api/stores/{storeId}/products:
+    get:
+      summary: List a store's products
+      description: >
+        Served from the catalog's own copy, which follows stock changes within a few seconds.
+        A store the catalog has not heard of gives an empty list.
+        Only a reservation guarantees that you get the units.
+      operationId: listProducts
+      tags: [Browsing]
+      security: []
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The products
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [store_id, products]
+                properties:
+                  store_id: { type: string }
+                  products:
+                    type: array
+                    items:
+                      type: object
+                      required: [product_id, name, price_paise, available, updated_at]
+                      properties:
+                        product_id: { type: string }
+                        name: { type: string }
+                        price_paise: { type: integer }
+                        available: { type: integer }
+                        updated_at: { type: string, format: date-time, description: When the stock last changed }
+
   /api/cart/reserve:
     post:
       summary: Hold units for a few minutes
