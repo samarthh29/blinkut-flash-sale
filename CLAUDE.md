@@ -61,7 +61,7 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 
 ## Status
 - Repo created. WSL 3.0.5 and Docker Desktop working on the dev machine (hello-world container ran).
-- Hosting: back to a Google Cloud VM in Mumbai, set up step by step with the author. On 25 Dec the console asked for a Rs 1,000 prepayment; not confirmed as resolved, and no VM yet. Fallbacks: DigitalOcean trial (card), Render + Neon (no card).
+- Hosting: back to a Google Cloud VM in Mumbai, set up step by step with the author. On 25 Dec the console asked for a Rs 1,000 prepayment; still unpaid, so there is no VM yet. Fallbacks: DigitalOcean trial (card), Render + Neon (no card).
 - Server setup: Dockerfile, docker-compose.prod.yml and deploy/Caddyfile. Only the gateway opens a port (80). Postgres, Redis and /internal are not reachable from outside. Tested on the dev machine, not on a server.
 - npm run test:live -- http://<address> runs 500 reserves for 100 units over real HTTP. npm run deploy pushes, then updates the server over SSH (needs a "blinkut" host in ~/.ssh/config).
 - docker-compose.yml runs Postgres 18 and Redis 8.12 locally with health checks; data survives recreating the containers.
@@ -70,4 +70,5 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 - Inventory service has POST /api/eval/setup, with tests (npm test). Calling it again resets that product at that store.
 - POST /api/cart/reserve takes stock and saves the reservation in one SQL statement (src/inventory/reserve.ts), with tests. test/concurrency.test.ts sends 500 reserves at once for 100 units: exactly 100 succeed. It runs in-process with 20 database connections, so use npm run test:live for real HTTP.
 - Internal routes POST /internal/reservations/:id/confirm and /release (src/inventory/settle.ts) end a hold exactly once and are safe to repeat. They need the X-Service-Token header (SERVICE_TOKEN in .env). Tested, including both at once.
-- Next: create the VM and deploy, then TTL sweeper, then checkout and orders, then mock payment and webhook. Redeploy after each piece.
+- TTL sweeper (src/inventory/sweeper.ts) runs inside the inventory service about every second and returns expired holds to stock. Tested, including racing with confirm.
+- Next: create the VM and deploy once hosting is unblocked. Meanwhile checkout and orders, then mock payment and webhook. Redeploy after each piece.

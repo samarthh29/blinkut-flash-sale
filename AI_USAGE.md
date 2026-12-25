@@ -12,3 +12,4 @@ Tool: Claude Code (Anthropic).
 | 25 Dec 2026 | Wrote the 500-buyer concurrency test, and checked that it fails against a read-then-write version of reserve. |
 | 25 Dec 2026 | Wrote confirm and release for reservations, the service token check, and tests. |
 | 25 Dec 2026 | Wrote the Dockerfile, server compose file, gateway config, live oversell test and deploy command. |
+| 25 Dec 2026 | Wrote the TTL sweeper and its tests. |
