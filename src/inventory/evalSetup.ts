@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { createToken } from "../shared/auth.ts";
-import { inTransaction } from "./db.ts";
+import { inTransaction } from "../shared/db.ts";
 
 interface SetupBody {
   store_id: string;

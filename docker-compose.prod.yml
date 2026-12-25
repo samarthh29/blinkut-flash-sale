@@ -33,6 +33,29 @@ services:
       timeout: 3s
       retries: 10
 
+  checkout:
+    build: .
+    restart: unless-stopped
+    command: ["node", "src/checkout/server.ts"]
+    environment:
+      HOST: 0.0.0.0
+      INVENTORY_URL: http://inventory:3000
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:?set it in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set it in .env}
+      AUTH_SECRET: ${AUTH_SECRET:?set it in .env}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?set it in .env}
+    depends_on:
+      # Inventory updates all the tables when it starts.
+      inventory:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   # The only container the internet can reach. It passes public requests to the right service.
   gateway:
     image: caddy:2-alpine
@@ -45,4 +68,6 @@ services:
       - ./deploy:/etc/caddy:ro
     depends_on:
       inventory:
+        condition: service_healthy
+      checkout:
         condition: service_healthy

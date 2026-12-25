@@ -1,5 +1,5 @@
 import { buildApp } from "./app.ts";
-import { pool } from "./db.ts";
+import { pool } from "../shared/db.ts";
 import { startSweeper } from "./sweeper.ts";
 
 const app = buildApp({ evalEnabled: process.env.EVAL_ENABLED === "true", logger: true });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { decodeJwt } from "jose";
 import { buildApp } from "../src/inventory/app.ts";
-import { pool } from "../src/inventory/db.ts";
+import { pool } from "../src/shared/db.ts";
 import { deleteTestData, newTestIds, readStock } from "./helpers.ts";
 
 const app = buildApp({ evalEnabled: true, logger: false });

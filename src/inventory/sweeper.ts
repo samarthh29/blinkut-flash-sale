@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
-import { pool } from "./db.ts";
+import { pool } from "../shared/db.ts";
 
 const BATCH_SIZE = 500;
 const PAUSE_MS = 1000;

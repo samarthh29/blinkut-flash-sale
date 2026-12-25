@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { pool } from "../src/inventory/db.ts";
+import { pool } from "../src/shared/db.ts";
 
 // Random IDs, so tests never touch real data or each other.
 export function newTestIds() {

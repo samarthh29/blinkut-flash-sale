@@ -1,0 +1,89 @@
+import type { FastifyInstance, FastifyReply } from "fastify";
+import { readUserId } from "../shared/auth.ts";
+import { getReservation } from "./inventoryClient.ts";
+import { findOrder, findOrderByKey, insertOrder, type Order } from "./orders.ts";
+
+const uuid = { type: "string", format: "uuid" };
+
+const checkoutSchema = {
+  body: { type: "object", required: ["reservation_id"], properties: { reservation_id: uuid } },
+  headers: {
+    type: "object",
+    required: ["idempotency-key"],
+    properties: { "idempotency-key": { type: "string", minLength: 1, maxLength: 255 } },
+  },
+};
+
+const orderSchema = {
+  params: { type: "object", required: ["id"], properties: { id: uuid } },
+};
+
+// The key was used before. The same request gets the same order back.
+// A different request with an old key is a bug in the client, so say so.
+function replay(reply: FastifyReply, order: Order, reservationId: string) {
+  if (order.reservation_id === reservationId) return order;
+  return reply.code(422).send({ error: "Idempotency-Key was already used for another reservation" });
+}
+
+export function checkoutRoutes(app: FastifyInstance, inventoryUrl: string): void {
+  app.post<{ Body: { reservation_id: string }; Headers: { "idempotency-key": string } }>(
+    "/api/checkout",
+    { schema: checkoutSchema },
+    async (request, reply) => {
+      const userId = await readUserId(request.headers.authorization);
+      if (!userId) return reply.code(401).send({ error: "Missing or invalid token" });
+
+      const key = request.headers["idempotency-key"];
+      const reservationId = request.body.reservation_id.toLowerCase();
+
+      // 1. A repeated request ends here, even if the hold has ended since.
+      const earlier = await findOrderByKey(userId, key);
+      if (earlier) return replay(reply, earlier, reservationId);
+
+      // 2. Ask inventory about the hold.
+      let hold;
+      try {
+        hold = await getReservation(inventoryUrl, reservationId);
+      } catch (error) {
+        request.log.error(error, "Could not reach inventory");
+        // Nothing was saved, so the client can safely try again with the same key.
+        return reply.code(503).header("retry-after", "1").send({ error: "Please try again" });
+      }
+      // Someone else's hold gets the same answer as a missing one, so it reveals nothing.
+      if (!hold || hold.user_id !== userId) {
+        return reply.code(404).send({ error: "Reservation not found" });
+      }
+
+      // 3. Save the order, if the hold is still active.
+      if (hold.status === "HELD") {
+        const order = await insertOrder(userId, key, {
+          reservation_id: reservationId,
+          store_id: hold.store_id,
+          product_id: hold.product_id,
+          qty: hold.qty,
+          total_paise: hold.price_paise * hold.qty,
+        });
+        if (order) return order;
+      }
+
+      // 4. No order was added. Either the same request got there just before us...
+      const winner = await findOrderByKey(userId, key);
+      if (winner) return replay(reply, winner, reservationId);
+      // ...or the hold ended, or it already has an order made with another key.
+      const reason = hold.status === "HELD" ? "already has an order" : `is ${hold.status}`;
+      return reply.code(409).send({ error: `Reservation ${reason}` });
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    "/api/orders/:id",
+    { schema: orderSchema },
+    async (request, reply) => {
+      const userId = await readUserId(request.headers.authorization);
+      if (!userId) return reply.code(401).send({ error: "Missing or invalid token" });
+
+      const order = await findOrder(userId, request.params.id);
+      return order ?? reply.code(404).send({ error: "Order not found" });
+    },
+  );
+}

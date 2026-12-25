@@ -1,6 +1,6 @@
 // Runs each file in db/migrations once, in name order (like Flyway in Java).
 import { readdir, readFile } from "node:fs/promises";
-import { inTransaction, pool } from "./db.ts";
+import { inTransaction, pool } from "../shared/db.ts";
 
 const folder = new URL("../../db/migrations/", import.meta.url);
 

@@ -1,6 +1,10 @@
 # Only the paths listed here are public. Everything else gets a 404,
 # including /internal/..., which only our own services may call.
 :80 {
+	@checkout path /api/checkout /api/orders/*
+	handle @checkout {
+		reverse_proxy checkout:3001
+	}
 	handle /api/* {
 		reverse_proxy inventory:3000
 	}

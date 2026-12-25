@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { isFromOurServices } from "../shared/serviceAuth.ts";
-import { pool } from "./db.ts";
+import { pool } from "../shared/db.ts";
 
 // A hold ends in one of two ways here:
 //   confirm: the buyer paid, so the units move from reserved to sold

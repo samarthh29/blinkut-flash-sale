@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { readUserId } from "../shared/auth.ts";
-import { pool } from "./db.ts";
+import { pool } from "../shared/db.ts";
 
 interface ReserveBody {
   store_id: string;

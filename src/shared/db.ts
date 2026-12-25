@@ -1,5 +1,5 @@
 import pg from "pg";
-import { requireEnv } from "../shared/env.ts";
+import { requireEnv } from "./env.ts";
 
 // A pool keeps connections open and shares them between requests
 // (the same idea as HikariCP in Java).

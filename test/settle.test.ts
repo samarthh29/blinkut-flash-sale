@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, beforeEach, test } from "node:test";
 import { buildApp } from "../src/inventory/app.ts";
-import { pool } from "../src/inventory/db.ts";
+import { pool } from "../src/shared/db.ts";
 import { deleteTestData, newTestIds, readStock } from "./helpers.ts";
 
 const STOCK = 50;
