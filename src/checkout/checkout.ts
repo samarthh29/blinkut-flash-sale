@@ -1,7 +1,10 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { readUserId } from "../shared/auth.ts";
-import { getReservation } from "./inventoryClient.ts";
+import type { Clients } from "./clients.ts";
 import { findOrder, findOrderByKey, insertOrder, type Order } from "./orders.ts";
+import { requestPayment } from "./saga.ts";
+
+type CheckoutHeaders = { "idempotency-key": string; "x-mock-payment"?: string };
 
 const uuid = { type: "string", format: "uuid" };
 
@@ -10,7 +13,10 @@ const checkoutSchema = {
   headers: {
     type: "object",
     required: ["idempotency-key"],
-    properties: { "idempotency-key": { type: "string", minLength: 1, maxLength: 255 } },
+    properties: { "idempotency-key": { type: "string", minLength: 1, maxLength: 255 },
+      // For demos: makes the mock provider fail this payment, or never answer.
+      "x-mock-payment": { type: "string", enum: ["fail", "none"] },
+    },
   },
 };
 
@@ -25,8 +31,8 @@ function replay(reply: FastifyReply, order: Order, reservationId: string) {
   return reply.code(422).send({ error: "Idempotency-Key was already used for another reservation" });
 }
 
-export function checkoutRoutes(app: FastifyInstance, inventoryUrl: string): void {
-  app.post<{ Body: { reservation_id: string }; Headers: { "idempotency-key": string } }>(
+export function checkoutRoutes(app: FastifyInstance, clients: Clients): void {
+  app.post<{ Body: { reservation_id: string }; Headers: CheckoutHeaders }>(
     "/api/checkout",
     { schema: checkoutSchema },
     async (request, reply) => {
@@ -43,7 +49,7 @@ export function checkoutRoutes(app: FastifyInstance, inventoryUrl: string): void
       // 2. Ask inventory about the hold.
       let hold;
       try {
-        hold = await getReservation(inventoryUrl, reservationId);
+        hold = await clients.getHold(reservationId);
       } catch (error) {
         request.log.error(error, "Could not reach inventory");
         // Nothing was saved, so the client can safely try again with the same key.
@@ -56,14 +62,23 @@ export function checkoutRoutes(app: FastifyInstance, inventoryUrl: string): void
 
       // 3. Save the order, if the hold is still active.
       if (hold.status === "HELD") {
-        const order = await insertOrder(userId, key, {
+        const newOrder = {
           reservation_id: reservationId,
           store_id: hold.store_id,
           product_id: hold.product_id,
           qty: hold.qty,
           total_paise: hold.price_paise * hold.qty,
-        });
-        if (order) return order;
+        };
+        const mock = request.headers["x-mock-payment"] ?? null;
+        const order = await insertOrder(userId, key, newOrder, mock);
+        if (order) {
+          // Not awaited: the buyer gets the order right away, and the result comes by webhook.
+          // If this fails, the worker sends the request again.
+          requestPayment(clients, order.id).catch((error) =>
+            request.log.warn(error, "Could not request payment yet, the worker will retry"),
+          );
+          return order;
+        }
       }
 
       // 4. No order was added. Either the same request got there just before us...

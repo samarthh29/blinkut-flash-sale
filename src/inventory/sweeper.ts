@@ -1,8 +1,8 @@
 import type { FastifyBaseLogger } from "fastify";
 import { pool } from "../shared/db.ts";
+import { repeat } from "../shared/repeat.ts";
 
 const BATCH_SIZE = 500;
-const PAUSE_MS = 1000;
 
 // Ends holds whose time is up and gives their units back, all in one statement:
 //   1. "due" picks a batch of expired holds and locks them. SKIP LOCKED passes over any hold
@@ -37,43 +37,11 @@ export async function sweepExpired(): Promise<number> {
   return result.rows.reduce((sum, row) => sum + row.holds, 0);
 }
 
-// Sweeps again and again until stopped. The returned function stops it
-// and waits for a sweep that is already running.
+// Keeps sweeping until the returned function is called.
 export function startSweeper(log: FastifyBaseLogger): () => Promise<void> {
-  const stopping = new AbortController();
-
-  const loop = async () => {
-    while (!stopping.signal.aborted) {
-      let ended = 0;
-      try {
-        ended = await sweepExpired();
-        if (ended > 0) log.info({ ended }, "Expired holds returned to stock");
-      } catch (error) {
-        // For example, the database is restarting. Try again after the pause.
-        log.error(error, "Sweep failed");
-      }
-      // A full batch means more are probably waiting, so skip the pause.
-      if (ended < BATCH_SIZE) await pause(PAUSE_MS, stopping.signal);
-    }
-  };
-
-  const finished = loop();
-  return () => {
-    stopping.abort();
-    return finished;
-  };
-}
-
-// Waits, but ends early if the signal fires.
-function pause(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) return resolve();
-    const done = () => {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", done);
-      resolve();
-    };
-    const timer = setTimeout(done, ms);
-    signal.addEventListener("abort", done);
+  return repeat("Sweep", log, async () => {
+    const ended = await sweepExpired();
+    if (ended > 0) log.info({ ended }, "Expired holds returned to stock");
+    return ended >= BATCH_SIZE; // A full batch means more are probably waiting.
   });
 }

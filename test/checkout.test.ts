@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import { buildApp as buildCheckout } from "../src/checkout/app.ts";
+import { createClients } from "../src/checkout/clients.ts";
 import { buildApp as buildInventory } from "../src/inventory/app.ts";
 import { pool } from "../src/shared/db.ts";
 import { deleteTestData, newTestIds } from "./helpers.ts";
@@ -13,9 +14,11 @@ let buyer: string;
 let stranger: string;
 
 // Checkout calls inventory over real HTTP, so inventory needs a port here.
+// There is no payment provider: payments have their own tests.
+const NOWHERE = "http://127.0.0.1:1";
 before(async () => {
   const inventoryUrl = await inventory.listen({ host: "127.0.0.1", port: 0 });
-  checkout = buildCheckout({ inventoryUrl, logger: false });
+  checkout = buildCheckout({ clients: createClients(inventoryUrl, NOWHERE), logger: false });
 });
 
 beforeEach(async () => {
@@ -112,7 +115,7 @@ test("rejects bad requests, and holds that are missing, ended or not yours", asy
 test("returns 503 when inventory is down, and the same key works afterwards", async () => {
   const id = await hold();
   const key = randomUUID();
-  const cutOff = buildCheckout({ inventoryUrl: "http://127.0.0.1:1", logger: false });
+  const cutOff = buildCheckout({ clients: createClients(NOWHERE, NOWHERE), logger: false });
   assert.equal((await buy(id, key, buyer, cutOff)).statusCode, 503);
   await cutOff.close();
   assert.equal((await buy(id, key)).statusCode, 200);

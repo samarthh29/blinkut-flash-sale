@@ -1,1 +1,114 @@
-# blinkut-flash-sale
+# Blinkut Flash Sale
+
+Backend for a flash sale across 500 dark stores that never sells more than it has.
+Built for India AI Open, Round 2.
+
+**Live link:** not deployed yet.
+
+## Services
+
+| Service | Port | Job |
+|---|---|---|
+| inventory | 3000 | Owns the stock. Holds units, sells them, or gives them back. |
+| checkout | 3001 | Turns a hold into an order and runs the payment steps. |
+| payment | 3002 | Mock payment provider. Sends signed webhooks after a delay. |
+| gateway | 80 | On the server, the only part reachable from outside. |
+
+## Feature status
+
+| Item | Status |
+|---|---|
+| M1 API docs, event schemas, auth | Partly: [OpenAPI](docs/openapi.yaml), user tokens and service tokens. Broker event schemas not started. |
+| M2 Reserve, confirm, release, TTL | Done |
+| M3 Checkout saga | Done |
+| M4 Outbox, read model, replay | Not started |
+| M5 Spike protection | Not started |
+| M6 Load test | Not started. An oversell test exists (`npm run test:live`). |
+| M7 Observability, AI ops | Not started |
+
+"Done" means built and tested on the dev machine. Nothing is on a live link yet.
+
+## Setup
+
+You need Node 26 and Docker.
+
+1. Copy `.env.example` to `.env` and fill in real values. `.env` is never committed.
+2. `npm install`
+3. `docker compose up -d --wait` starts Postgres and Redis.
+4. `npm run migrate` creates the tables.
+5. In three terminals: `npm run start:inventory`, `npm run start:checkout`, `npm run start:payment`
+
+`npm test` runs all the tests. To run everything in containers like the server does:
+
+```
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --wait
+npm run test:live -- http://localhost
+```
+
+## Test logins
+
+There are no fixed logins. `POST /api/eval/setup` creates users and returns their tokens:
+
+```
+POST /api/eval/setup
+{"store_id": "store-1", "product_id": "milk", "stock": 100, "users": 2}
+```
+
+Send a token as `Authorization: Bearer <token>`.
+
+## Payments
+
+After checkout, the mock provider waits `PAYMENT_DELAY_MS`, then sends a signed webhook.
+The order then becomes `CONFIRMED` by itself.
+
+| What happens | Hold | Order |
+|---|---|---|
+| Paid, and the hold is still there | sold | `CONFIRMED` |
+| Payment failed | given back | `FAILED` |
+| No result within `PAYMENT_TIMEOUT_SECONDS` | given back | `FAILED` |
+| Paid after the hold ended | already given back | `REFUNDED` |
+
+### Webhook format
+
+`POST /api/payments/webhook`. This is exactly what our provider sends:
+
+```json
+{
+  "event_id": "evt_3b0c6a52-7f0e-4c39-9a53-0d4f6a7f1c11",
+  "order_id": "6f1f5b0a-3d2e-4f43-8a6e-2b8f6d1c9e10",
+  "status": "succeeded",
+  "amount_paise": 10000
+}
+```
+
+`status` is `succeeded` or `failed`. The header proves who sent it:
+
+```
+X-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
+```
+
+The secret is `PAYMENT_WEBHOOK_SECRET`. Webhooks more than 5 minutes old are refused.
+
+Other senders can use these names too, at the top level or inside `data`:
+
+| Meaning | Accepted |
+|---|---|
+| Order | `order_id`, `orderId` |
+| Event (optional) | `event_id`, `eventId`, `id` |
+| Result | `status`, or `type` if there is no status |
+| Success | `succeeded`, `success`, `successful`, `paid`, `captured`, `completed` |
+| Failure | `failed`, `failure`, `declined`, `canceled`, `cancelled` |
+
+A `payment.` prefix is fine, as in `payment.succeeded`. Anything else gets a 400 and is logged,
+and never confirms an order. Sending a webhook twice is safe.
+
+### Demos
+
+- **Failed payment:** send the header `X-Mock-Payment: fail` with `POST /api/checkout`.
+- **Timeout:** send `X-Mock-Payment: none`. The provider never answers.
+- **Refund:** make a payment fail as above, then send a success for the same order:
+  `npm run webhook -- http://localhost <order id> succeeded`
+
+## AI usage
+
+See [AI_USAGE.md](AI_USAGE.md).

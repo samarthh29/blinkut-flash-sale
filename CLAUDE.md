@@ -71,5 +71,9 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 - POST /api/cart/reserve takes stock and saves the reservation in one SQL statement (src/inventory/reserve.ts), with tests. test/concurrency.test.ts sends 500 reserves at once for 100 units: exactly 100 succeed. It runs in-process with 20 database connections, so use npm run test:live for real HTTP.
 - Internal routes POST /internal/reservations/:id/confirm and /release (src/inventory/settle.ts) end a hold exactly once and are safe to repeat. They need the X-Service-Token header (SERVICE_TOKEN in .env). Tested, including both at once.
 - TTL sweeper (src/inventory/sweeper.ts) runs inside the inventory service about every second and returns expired holds to stock. Tested, including racing with confirm.
-- Checkout service (src/checkout, port 3001) has POST /api/checkout and GET /api/orders/:id. It owns the checkout schema and asks inventory about holds over HTTP. Repeats with the same Idempotency-Key return the same order, and a hold can have only one order. Orders stay PENDING_PAYMENT until the payment piece is built.
-- Next: create the VM and deploy once hosting is unblocked. Meanwhile mock payment, webhook and the saga's confirm, compensation and timeouts. Redeploy after each piece.
+- Checkout service (src/checkout, port 3001) has POST /api/checkout and GET /api/orders/:id. It owns the checkout schema and asks inventory about holds over HTTP. Repeats with the same Idempotency-Key return the same order, and a hold can have only one order.
+- Checkout saga is done (src/checkout/saga.ts): payment result saved first, then confirm, release or refund. A worker finishes stuck orders, handles payment timeouts and resends unsent payment requests. Final statuses: CONFIRMED, FAILED, REFUNDED.
+- Mock payment provider is src/payment (port 3002). Settings: PAYMENT_DELAY_MS, PAYMENT_FAILURE_RATE, PAYMENT_TIMEOUT_SECONDS. Force a failure with the header X-Mock-Payment: fail on checkout.
+- The brief gives no webhook body format, so src/checkout/webhookFormat.ts accepts the common field names. Unknown statuses get a 400.
+- docs/openapi.yaml and README.md cover every endpoint so far. Keep them updated with each piece.
+- Next: create the VM and deploy once hosting is unblocked. Meanwhile nearest store, then Saturday's outbox and events. Redeploy after each piece.

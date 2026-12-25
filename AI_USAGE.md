@@ -14,3 +14,4 @@ Tool: Claude Code (Anthropic).
 | 25 Dec 2026 | Wrote the Dockerfile, server compose file, gateway config, live oversell test and deploy command. |
 | 25 Dec 2026 | Wrote the TTL sweeper and its tests. |
 | 25 Dec 2026 | Wrote the checkout service (orders, Idempotency-Key) and its tests. |
+| 25 Dec 2026 | Wrote the mock payment provider, signed webhook, saga (confirm, release, refund, timeouts), tests, OpenAPI file and README. |

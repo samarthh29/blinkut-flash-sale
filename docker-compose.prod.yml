@@ -40,6 +40,9 @@ services:
     environment:
       HOST: 0.0.0.0
       INVENTORY_URL: http://inventory:3000
+      PAYMENT_URL: http://payment:3002
+      PAYMENT_TIMEOUT_SECONDS: ${PAYMENT_TIMEOUT_SECONDS:-60}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?set it in .env}
       POSTGRES_HOST: postgres
       POSTGRES_USER: ${POSTGRES_USER:?set it in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
@@ -52,6 +55,24 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # The mock payment provider. It sends its webhooks to checkout.
+  payment:
+    build: .
+    restart: unless-stopped
+    command: ["node", "src/payment/server.ts"]
+    environment:
+      HOST: 0.0.0.0
+      WEBHOOK_URL: http://checkout:3001/api/payments/webhook
+      PAYMENT_DELAY_MS: ${PAYMENT_DELAY_MS:-1000}
+      PAYMENT_FAILURE_RATE: ${PAYMENT_FAILURE_RATE:-0.02}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?set it in .env}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?set it in .env}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3002/health"]
       interval: 5s
       timeout: 3s
       retries: 10

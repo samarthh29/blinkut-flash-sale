@@ -9,8 +9,10 @@
     "migrate": "node --env-file-if-exists=.env src/inventory/migrate.ts",
     "start:inventory": "node --env-file-if-exists=.env src/inventory/server.ts",
     "start:checkout": "node --env-file-if-exists=.env src/checkout/server.ts",
+    "start:payment": "node --env-file-if-exists=.env src/payment/server.ts",
+    "webhook": "node --env-file-if-exists=.env scripts/sendWebhook.ts",
     "typecheck": "tsc",
-    "test": "node --env-file-if-exists=.env --test \"test/**/*.test.ts\"",
+    "test": "node --env-file-if-exists=.env --test --test-timeout=30000 \"test/**/*.test.ts\"",
     "test:live": "node scripts/liveOversellTest.ts",
     "deploy": "git push && ssh blinkut \"cd blinkut-flash-sale && git pull --ff-only && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --wait\""
   },
