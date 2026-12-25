@@ -18,10 +18,10 @@ Built for India AI Open, Round 2.
 
 | Item | Status |
 |---|---|
-| M1 API docs, event schemas, auth | Partly: [OpenAPI](docs/openapi.yaml), user tokens and service tokens. Broker event schemas not started. |
+| M1 API docs, event schemas, auth | Partly: [OpenAPI](docs/openapi.yaml), user tokens and service tokens. [AsyncAPI](docs/asyncapi.yaml) for events so far. |
 | M2 Reserve, confirm, release, TTL | Done, live |
 | M3 Checkout saga | Done, live |
-| M4 Outbox, read model, replay | Not started |
+| M4 Outbox, read model, replay | Partly: stock events go through an outbox to a Redis stream. Read model, consumers and replay not started. |
 | M5 Spike protection | Not started |
 | M6 Load test | Not started. An oversell test exists (`npm run test:live`). |
 | M7 Observability, AI ops | Not started |
@@ -108,6 +108,13 @@ and never confirms an order. Sending a webhook twice is safe.
 - **Timeout:** send `X-Mock-Payment: none`. The provider never answers.
 - **Refund:** make a payment fail as above, then send a success for the same order:
   `npm run webhook -- http://localhost <order id> succeeded`
+
+## Events
+
+A database trigger saves an event in `inventory.outbox` in the same transaction as every stock
+change. A worker then sends waiting events to the Redis stream `stock-events`, oldest first.
+If Redis is down, buying still works and the events wait. `/health` shows how many are waiting.
+Schemas are in [docs/asyncapi.yaml](docs/asyncapi.yaml).
 
 ## AI usage
 

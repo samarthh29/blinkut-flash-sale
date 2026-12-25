@@ -1,0 +1,46 @@
+# Schemas for the events on our Redis streams. Like OpenAPI, but for events.
+asyncapi: 3.0.0
+info:
+  title: Blinkut Flash Sale events
+  version: 1.0.0
+  description: |
+    Every stream entry has one field, "event", holding the JSON described here.
+
+    Delivery is at least once: an event can arrive twice, so readers must cope with repeats.
+    For one product at one store, events arrive in order. After a repeat, an older version can
+    follow a newer one, so readers must ignore any version they have already passed.
+defaultContentType: application/json
+channels:
+  stockEvents:
+    address: stock-events
+    description: Published by the inventory service from its outbox table.
+    messages:
+      StockChanged: { $ref: "#/components/messages/StockChanged" }
+operations:
+  publishStockEvents:
+    action: send
+    channel: { $ref: "#/channels/stockEvents" }
+components:
+  messages:
+    StockChanged:
+      summary: The stock of one product at one store changed. Carries the full new state.
+      payload:
+        type: object
+        required: [event_id, type, occurred_at, data]
+        properties:
+          event_id: { type: string, description: Unique per event. Repeats keep the same ID., examples: [inventory-202] }
+          type: { type: string, const: StockChanged }
+          occurred_at: { type: string, format: date-time }
+          data:
+            type: object
+            required: [store_id, product_id, product_name, price_paise, total, available, reserved, sold, version]
+            properties:
+              store_id: { type: string }
+              product_id: { type: string }
+              product_name: { type: string }
+              price_paise: { type: integer, minimum: 0 }
+              total: { type: integer, description: Always available + reserved + sold. }
+              available: { type: integer, minimum: 0 }
+              reserved: { type: integer, minimum: 0 }
+              sold: { type: integer, minimum: 0 }
+              version: { type: integer, description: Goes up by one on every change to this product at this store. }

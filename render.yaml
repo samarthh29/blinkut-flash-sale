@@ -1,5 +1,14 @@
 # Tells Render how to run the project. It redeploys on every push to main.
 services:
+  # Redis (Valkey) for event streams. Free, in memory only, and closed to the internet.
+  # Losing its data is fine: the outbox table in Postgres has every event.
+  - type: keyvalue
+    name: blinkut-events
+    plan: free
+    region: singapore
+    ipAllowList: []
+    maxmemoryPolicy: noeviction
+
   - type: web
     name: blinkut-flash-sale
     runtime: docker
@@ -12,6 +21,16 @@ services:
         sync: false
       - key: PAYMENT_WEBHOOK_SECRET
         sync: false
+      - key: REDIS_HOST
+        fromService:
+          type: keyvalue
+          name: blinkut-events
+          property: host
+      - key: REDIS_PORT
+        fromService:
+          type: keyvalue
+          name: blinkut-events
+          property: port
       # Render creates these random values itself.
       - key: AUTH_SECRET
         generateValue: true

@@ -77,4 +77,6 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 - The brief gives no webhook body format, so src/checkout/webhookFormat.ts accepts the common field names. Unknown statuses get a 400.
 - docs/openapi.yaml and README.md cover every endpoint so far. Keep them updated with each piece.
 - Checked live on 26 Dec: 500 reserves for 100 units gave exactly 100 (9 s), normal order CONFIRMED, forced failure FAILED, unsigned webhook 401, /internal 404. /health shows the running commit.
-- Next: Saturday's outbox and events, with nearest store as an extra once the core is live. Redeploy after each piece.
+- Outbox is done for inventory: triggers in db/migrations/004_outbox.sql write a StockChanged event with every stock change, and src/shared/outbox.ts sends them to the Redis stream "stock-events" (one publisher at a time, at least once, in order per product). Each stock row has a version that goes up by one. Tested with Redis down. On Render, Redis is a free Key Value instance (Valkey 8, in memory only) defined in render.yaml.
+- docs/asyncapi.yaml describes every event. /health shows events_waiting.
+- Next: catalog read model from the stream (GET /api/stores/:storeId/products), then replay, then checkout order events and the notification worker. Nearest store is an extra once the core is live. Redeploy after each piece.

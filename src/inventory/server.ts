@@ -1,4 +1,6 @@
 import { buildApp } from "./app.ts";
+import { sendToStream, startPublisher } from "../shared/outbox.ts";
+import { connectRedis } from "../shared/redis.ts";
 import { onShutdown } from "../shared/shutdown.ts";
 import { startSweeper } from "./sweeper.ts";
 
@@ -9,6 +11,8 @@ await app.listen({
   port: Number(process.env.PORT ?? 3000),
 });
 const stopSweeper = startSweeper(app.log);
+const redis = connectRedis(app.log);
+const stopPublisher = startPublisher("inventory", sendToStream(redis, "stock-events"), app.log);
 
 // When asked to stop, finish the current requests and sweep before exiting.
-onShutdown(() => Promise.all([app.close(), stopSweeper()]));
+onShutdown(() => Promise.all([app.close(), stopSweeper(), stopPublisher()]));

@@ -25,6 +25,7 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?set it in .env}
       SERVICE_TOKEN: ${SERVICE_TOKEN:?set it in .env}
       EVAL_ENABLED: ${EVAL_ENABLED:-false}
+      REDIS_HOST: redis
       RESERVATION_TTL_SECONDS: ${RESERVATION_TTL_SECONDS:-300}
     depends_on:
       postgres:
