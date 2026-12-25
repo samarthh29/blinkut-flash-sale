@@ -1,9 +1,9 @@
 import { startConsumer } from "../shared/consumer.ts";
 import { connectRedis } from "../shared/redis.ts";
+import { createReplay } from "../shared/replay.ts";
 import { onShutdown } from "../shared/shutdown.ts";
 import { buildApp } from "./app.ts";
 import { applyStockEvents } from "./applyEvents.ts";
-import { createReplay } from "./rebuild.ts";
 
 const replay = createReplay(process.env.INVENTORY_URL ?? "http://127.0.0.1:3000");
 const app = buildApp({ replay, adminToken: process.env.ADMIN_TOKEN, logger: true });

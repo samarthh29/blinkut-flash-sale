@@ -46,6 +46,7 @@ services:
       HOST: 0.0.0.0
       INVENTORY_URL: http://inventory:3000
       PAYMENT_URL: http://payment:3002
+      REDIS_HOST: redis
       PAYMENT_TIMEOUT_SECONDS: ${PAYMENT_TIMEOUT_SECONDS:-60}
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?set it in .env}
       POSTGRES_HOST: postgres
@@ -90,6 +91,32 @@ services:
       timeout: 3s
       retries: 10
 
+  notification:
+    build:
+      context: .
+      target: services
+    restart: unless-stopped
+    command: ["node", "src/notification/server.ts"]
+    environment:
+      HOST: 0.0.0.0
+      REDIS_HOST: redis
+      CHECKOUT_URL: http://checkout:3001
+      SERVICE_TOKEN: ${SERVICE_TOKEN:?set it in .env}
+      AUTH_SECRET: ${AUTH_SECRET:?set it in .env}
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:?set it in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set it in .env}
+    depends_on:
+      # Inventory updates all the tables when it starts.
+      inventory:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3004/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   # The mock payment provider. It sends its webhooks to checkout.
   payment:
     build:
@@ -126,4 +153,6 @@ services:
       checkout:
         condition: service_healthy
       catalog:
+        condition: service_healthy
+      notification:
         condition: service_healthy

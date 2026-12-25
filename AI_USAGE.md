@@ -20,3 +20,4 @@ Tool: Claude Code (Anthropic).
 | 26 Dec 2026 | Wrote the outbox (triggers, publisher to Redis Streams), its tests and the AsyncAPI file. |
 | 26 Dec 2026 | Wrote the catalog service, the stream consumer and their tests. |
 | 26 Dec 2026 | Wrote event replay and the catalog rebuild command. Found and fixed gateway 502s under load and too many test connections. |
+| 26 Dec 2026 | Wrote order events, the notification service, the live order test and their tests. |

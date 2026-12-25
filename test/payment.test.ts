@@ -272,3 +272,21 @@ test("asking the provider twice charges once", async (t) => {
   await sleep(150);
   assert.equal(webhooks, 1);
 });
+
+test("each final status saves one event for the buyer", async () => {
+  const { id, reservationId } = await buy("none");
+  const events = async () =>
+    (await pool.query("SELECT type, data FROM checkout.outbox WHERE data->>'order_id' = $1 ORDER BY id", [id])).rows;
+  assert.deepEqual(await events(), []); // Still waiting for the payment.
+
+  await send({ order_id: id, status: "failed" });
+  await send({ order_id: id, status: "failed" });
+  assert.deepEqual((await events()).map((event) => event.type), ["OrderFailed"]);
+
+  await expireHold(reservationId);
+  await send({ order_id: id, status: "paid" }); // Too late, so it is refunded.
+  await send({ order_id: id, status: "paid" });
+  const saved = await events();
+  assert.deepEqual(saved.map((event) => event.type), ["OrderFailed", "OrderRefunded"]);
+  assert.equal(saved[1].data.total_paise, 10_000);
+});

@@ -1,4 +1,6 @@
 import { numberEnv } from "../shared/env.ts";
+import { sendToStream, startPublisher } from "../shared/outbox.ts";
+import { connectRedis } from "../shared/redis.ts";
 import { onShutdown } from "../shared/shutdown.ts";
 import { buildApp } from "./app.ts";
 import { createClients } from "./clients.ts";
@@ -16,6 +18,8 @@ await app.listen({
   port: Number(process.env.PORT ?? 3001),
 });
 const stopWorker = startWorker(clients, timeoutSeconds, app.log);
+const redis = connectRedis(app.log);
+const stopPublisher = startPublisher("checkout", sendToStream(redis, "order-events"), app.log);
 
 // When asked to stop, finish the current requests and worker run before exiting.
-onShutdown(() => Promise.all([app.close(), stopWorker()]));
+onShutdown(() => Promise.all([app.close(), stopWorker(), stopPublisher()]));

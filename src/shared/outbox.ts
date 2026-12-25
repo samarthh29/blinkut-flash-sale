@@ -1,5 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
-import { inTransaction } from "./db.ts";
+import { inTransaction, pool } from "./db.ts";
 import type { Redis } from "./redis.ts";
 import { repeat } from "./repeat.ts";
 
@@ -14,6 +14,9 @@ export interface Event {
   data: Record<string, unknown>;
 }
 
+// The services that have an outbox table, each in its own schema.
+export type OutboxSchema = "inventory" | "checkout";
+
 type Send = (events: Event[]) => Promise<unknown>;
 
 // Sends one batch of waiting events and returns how many it sent. Oldest first, but new events
@@ -21,7 +24,7 @@ type Send = (events: Event[]) => Promise<unknown>;
 //
 // Send first, mark as sent second. If we crash in between, the batch is sent again after
 // the restart. So an event can arrive twice but is never lost ("at least once").
-export async function publishBatch(schema: "inventory", send: Send): Promise<number> {
+export async function publishBatch(schema: OutboxSchema, send: Send): Promise<number> {
   return inTransaction(async (db) => {
     // Only one publisher at a time, otherwise two could mix up the order.
     // The lock ends with the transaction, even if this process dies.
@@ -52,6 +55,14 @@ export async function publishBatch(schema: "inventory", send: Send): Promise<num
   });
 }
 
+// Events not sent yet. If this keeps growing, Redis is down or the publisher is stuck.
+export async function countWaiting(schema: OutboxSchema): Promise<number> {
+  const result = await pool.query<{ count: number }>(
+    `SELECT count(*)::int AS count FROM ${schema}.outbox WHERE published_at IS NULL`,
+  );
+  return result.rows[0]?.count ?? 0;
+}
+
 // Adds events to the end of a Redis stream. One connection keeps them in order.
 export function sendToStream(redis: Redis, stream: string): Send {
   return (events) =>
@@ -65,7 +76,7 @@ export function sendToStream(redis: Redis, stream: string): Send {
 }
 
 // Keeps publishing until the returned function is called.
-export function startPublisher(schema: "inventory", send: Send, log: FastifyBaseLogger) {
+export function startPublisher(schema: OutboxSchema, send: Send, log: FastifyBaseLogger) {
   return repeat("Event publisher", log, async () => {
     const sent = await publishBatch(schema, send);
     if (sent > 0) log.info({ sent }, "Events published");

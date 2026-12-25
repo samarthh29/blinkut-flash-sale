@@ -17,6 +17,13 @@ channels:
     description: Published by the inventory service from its outbox table.
     messages:
       StockChanged: { $ref: "#/components/messages/StockChanged" }
+  orderEvents:
+    address: order-events
+    description: Published by the checkout service from its outbox table, when an order gets a final status.
+    messages:
+      OrderConfirmed: { $ref: "#/components/messages/OrderConfirmed" }
+      OrderFailed: { $ref: "#/components/messages/OrderFailed" }
+      OrderRefunded: { $ref: "#/components/messages/OrderRefunded" }
 operations:
   publishStockEvents:
     action: send
@@ -25,8 +32,56 @@ operations:
     action: receive
     channel: { $ref: "#/channels/stockEvents" }
     description: The catalog service, consumer group "catalog".
+  publishOrderEvents:
+    action: send
+    channel: { $ref: "#/channels/orderEvents" }
+  readOrderEvents:
+    action: receive
+    channel: { $ref: "#/channels/orderEvents" }
+    description: The notification service, consumer group "notification". It keeps one message per event_id.
 components:
+  schemas:
+    Order:
+      type: object
+      required: [order_id, user_id, store_id, product_id, qty, total_paise]
+      properties:
+        order_id: { type: string, format: uuid }
+        user_id: { type: string }
+        store_id: { type: string }
+        product_id: { type: string }
+        qty: { type: integer, minimum: 1 }
+        total_paise: { type: integer, minimum: 0 }
   messages:
+    OrderConfirmed:
+      summary: The order is paid and the units are sold.
+      payload:
+        type: object
+        required: [event_id, type, occurred_at, data]
+        properties:
+          event_id: { type: string, examples: [checkout-17] }
+          type: { type: string, const: OrderConfirmed }
+          occurred_at: { type: string, format: date-time }
+          data: { $ref: "#/components/schemas/Order" }
+    OrderFailed:
+      summary: The payment failed or took too long, and the units went back.
+      payload:
+        type: object
+        required: [event_id, type, occurred_at, data]
+        properties:
+          event_id: { type: string, examples: [checkout-17] }
+          type: { type: string, const: OrderFailed }
+          occurred_at: { type: string, format: date-time }
+          data: { $ref: "#/components/schemas/Order" }
+    OrderRefunded:
+      summary: The payment came after the hold had ended, so the money goes back. Can follow OrderFailed.
+      payload:
+        type: object
+        required: [event_id, type, occurred_at, data]
+        properties:
+          event_id: { type: string, examples: [checkout-17] }
+          type: { type: string, const: OrderRefunded }
+          occurred_at: { type: string, format: date-time }
+          data: { $ref: "#/components/schemas/Order" }
     StockChanged:
       summary: The stock of one product at one store changed. Carries the full new state.
       payload:

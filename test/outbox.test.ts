@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, beforeEach, test } from "node:test";
 import { buildApp } from "../src/inventory/app.ts";
-import { replayEvents } from "../src/inventory/replay.ts";
+import { replayEvents } from "../src/shared/replay.ts";
 import { inTransaction, pool } from "../src/shared/db.ts";
 import { publishBatch, sendToStream } from "../src/shared/outbox.ts";
 import type { Event } from "../src/shared/outbox.ts";
@@ -129,7 +129,7 @@ test("a replay sends every event again, with the same IDs and order", async () =
   const first = ours(received);
   received.length = 0;
 
-  await replayEvents();
+  await replayEvents("inventory");
   await reserve(3); // Someone buys during the replay.
   await publishAll(collect);
   const again = ours(received);

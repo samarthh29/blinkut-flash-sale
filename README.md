@@ -13,16 +13,17 @@ Built for India AI Open, Round 2.
 | checkout | 3001 | Turns a hold into an order and runs the payment steps. |
 | payment | 3002 | Mock payment provider. Sends signed webhooks after a delay. |
 | catalog | 3003 | Lists products from its own copy of the stock, updated from events. |
+| notification | 3004 | Turns order events into messages for the buyer, one per event. |
 | gateway | 80 | On the server, the only part reachable from outside. |
 
 ## Feature status
 
 | Item | Status |
 |---|---|
-| M1 API docs, event schemas, auth | Partly: [OpenAPI](docs/openapi.yaml), user tokens and service tokens. [AsyncAPI](docs/asyncapi.yaml) for events so far. |
+| M1 API docs, event schemas, auth | Partly: [OpenAPI](docs/openapi.yaml), user tokens and service tokens. [AsyncAPI](docs/asyncapi.yaml) for events. Kept up to date with each piece. |
 | M2 Reserve, confirm, release, TTL | Done, live |
 | M3 Checkout saga | Done, live |
-| M4 Outbox, read model, replay | Partly: stock events go through an outbox to a Redis stream. The catalog reads them into its own product list. Events can be replayed. Notifications not started. |
+| M4 Outbox, read model, replay | Done, live. Stock and order events go through outboxes to Redis streams. The catalog and notification services read them, and events can be replayed. |
 | M5 Spike protection | Not started |
 | M6 Load test | Not started. An oversell test exists (`npm run test:live`). |
 | M7 Observability, AI ops | Not started |
@@ -37,13 +38,14 @@ You need Node 26 and Docker.
 2. `npm install`
 3. `docker compose up -d --wait` starts Postgres and Redis.
 4. `npm run migrate` creates the tables.
-5. In four terminals: `npm run start:inventory`, `npm run start:checkout`, `npm run start:catalog`, `npm run start:payment`
+5. In five terminals: `npm run start:inventory`, `npm run start:checkout`, `npm run start:catalog`, `npm run start:notification`, `npm run start:payment`
 
 `npm test` runs all the tests. To run everything in containers like the server does:
 
 ```
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --wait
 npm run test:live -- http://localhost
+npm run test:orders -- http://localhost
 ```
 
 ## Test logins
@@ -119,6 +121,10 @@ If Redis is down, buying still works and the events wait. `/health` shows how ma
 The catalog reads the stream and keeps its own product list. An event can arrive twice, so every
 event has a version and the catalog skips any version it has already passed.
 
+Checkout does the same with order results, through `checkout.outbox` and the stream `order-events`.
+The notification service turns them into messages (`GET /api/notifications`). The event ID is the
+primary key of the messages table, so an event that arrives twice still gives one message.
+
 **Replay:** the outbox keeps every event, so the product lists can be rebuilt from nothing:
 
 ```
@@ -126,8 +132,8 @@ npm run rebuild -- http://localhost
 ```
 
 This needs `ADMIN_TOKEN` in `.env` to match the server's. New events go ahead of replayed ones,
-so buying and current stock are not held up. If Redis loses its data, the catalog asks for a
-replay by itself.
+so buying and current stock are not held up. If Redis loses its data, the catalog and notification
+services ask for a replay by themselves.
 Schemas are in [docs/asyncapi.yaml](docs/asyncapi.yaml).
 
 ## AI usage

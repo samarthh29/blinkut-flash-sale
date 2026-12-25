@@ -20,6 +20,9 @@
 	handle @catalog {
 		import service {$CATALOG_HOST:catalog}:3003
 	}
+	handle /api/notifications {
+		import service {$NOTIFICATION_HOST:notification}:3004
+	}
 	handle /api/* {
 		import service {$INVENTORY_HOST:inventory}:3000
 	}

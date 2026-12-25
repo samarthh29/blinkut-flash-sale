@@ -1,20 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { pool } from "../shared/db.ts";
+import type { Replay } from "../shared/replay.ts";
 import { isSecret } from "../shared/serviceAuth.ts";
-import { call } from "../shared/serviceCall.ts";
-
-const REPLAY_TIMEOUT_MS = 30_000;
-
-export type Replay = () => Promise<number>;
-
-// Asks inventory to send all its events again. Returns how many there are.
-export function createReplay(inventoryUrl: string): Replay {
-  return async () => {
-    const url = `${inventoryUrl}/internal/events/replay`;
-    const response = await call("POST", url, [200], undefined, REPLAY_TIMEOUT_MS);
-    return ((await response.json()) as { events: number }).events;
-  };
-}
 
 // For the project owner: throws away the product list and builds it again from events.
 // Lists are empty or out of date for a few seconds meanwhile. Reserving is not affected.

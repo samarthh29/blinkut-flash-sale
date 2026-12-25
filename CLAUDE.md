@@ -84,4 +84,7 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 - Gateway keeps at most 100 connections per service and queues the rest. Without that, a rush on a busy server gave 502s (dial timeout after 3 s).
 - npm test runs at most 4 files at once, because each can open 20 database connections and Postgres allows 100.
 - Known gap: in the one-container setup all services share one pool of 20 database connections, so the catalog cannot stay fast when inventory is slow until it has a cache (M5).
-- Next: checkout order events and the notification worker, then Sunday's spike protection. Nearest store is an extra once the core is live. Redeploy after each piece.
+- Order events: a trigger on checkout.orders (db/migrations/007_order_events.sql) writes OrderConfirmed, OrderFailed or OrderRefunded to checkout.outbox, sent to the stream "order-events". The notification service (src/notification, port 3004) keeps one message per event_id and serves GET /api/notifications for the logged-in buyer. Sending is mocked: saving the message is the delivery. src/shared/replay.ts now serves both outboxes.
+- npm run test:orders -- <address> checks a paid and a failed order with one message each, over real HTTP.
+- M4 core is complete. Saturday extras not started: DLQ with replay tool, chaos test, restock suggestions.
+- Next: Sunday's spike protection (M5), then k6 load test, logs, metrics, AI ops, ARCHITECTURE.md. Nearest store and Saturday's extras only if time allows. Redeploy after each piece.

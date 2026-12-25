@@ -204,6 +204,33 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/notifications:
+    get:
+      summary: Read your own messages, newest first
+      description: One message each time an order is confirmed, fails or is refunded. At most 100.
+      operationId: listNotifications
+      tags: [Buying]
+      responses:
+        "200":
+          description: Your messages
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [notifications]
+                properties:
+                  notifications:
+                    type: array
+                    items:
+                      type: object
+                      required: [order_id, type, message, created_at]
+                      properties:
+                        order_id: { type: string, format: uuid }
+                        type: { type: string, enum: [OrderConfirmed, OrderFailed, OrderRefunded] }
+                        message: { type: string }
+                        created_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   /api/payments/webhook:
     post:
       summary: Receive a payment result
