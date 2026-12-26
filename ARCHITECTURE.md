@@ -61,6 +61,12 @@ WHERE store_id = 's1' AND product_id = 'milk' AND available >= 1
 three stores with stock, nearest first. It only suggests: the buyer reserves there with the same statement, so it
 cannot oversell either. It may use 3 of the 20 database connections, so a crowd that searches cannot slow down reserves.
 
+**What to restock?** `GET /api/restock-suggestions` (`src/inventory/restock.ts`) takes the units reserved in the last
+hour, works out the speed per minute, and suggests enough for the next 30 minutes. For a sold out product the clock
+stops at the last hold, because nobody could buy after that. It is a simple estimate: it assumes sales go on at the
+same speed, and buyers who got a 409 are not counted. The search uses a BRIN index, which adds almost nothing to the
+cost of a reserve.
+
 A hold ends exactly once:
 
 ```mermaid

@@ -33,6 +33,7 @@ How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Dead-letter queue | Done, live. Events that keep failing are set aside and can be replayed. See [Events](#events). |
 | Chaos test | Done. `npm run test:chaos` kills services in the middle of a sale. See [Chaos test](#chaos-test). |
 | Bonus: nearest store | `GET /api/products/:id/nearest-stores` finds up to 3 stores with stock within 10 km, nearest first. Reserve still answers 409 when a store is sold out. Check: `npm run test:nearest -- <address>` |
+| Bonus: restock suggestions | `GET /api/restock-suggestions?store_id=...` lists products that will sell out within 30 minutes at the current speed, and how many units to bring. |
 
 "Live" means it was also checked on the live link. There, 500 buyers for 100 units gave exactly 100 reservations.
 

@@ -60,6 +60,50 @@ paths:
                         token: { type: string, description: Send it as "Authorization Bearer token" }
         "400": { $ref: "#/components/responses/BadRequest" }
 
+  /api/restock-suggestions:
+    get:
+      summary: What a store should restock soon
+      description: >
+        Looks at how fast products were reserved lately, and suggests enough units for the time ahead.
+        It assumes that sales go on at the same speed. Only advice, it changes nothing.
+      operationId: restockSuggestions
+      tags: [Buying]
+      security: []
+      parameters:
+        - { name: store_id, in: query, required: true, schema: { type: string } }
+        - name: window_minutes
+          in: query
+          description: How far back to look
+          schema: { type: integer, minimum: 10, maximum: 1440, default: 60 }
+        - name: cover_minutes
+          in: query
+          description: How long the stock should last
+          schema: { type: integer, minimum: 1, maximum: 1440, default: 30 }
+      responses:
+        "200":
+          description: Products that will run out in that time, the most urgent first. At most 50.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [suggestions]
+                properties:
+                  suggestions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        product_id: { type: string }
+                        name: { type: string }
+                        available: { type: integer }
+                        units_taken: { type: integer, description: Reserved or sold lately }
+                        units_per_minute: { type: number }
+                        minutes_left: { type: number, description: Until it sells out at this speed }
+                        suggested_units: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { description: Store not found }
+        "429": { $ref: "#/components/responses/TryLater" }
+
   /api/products/{productId}/nearest-stores:
     get:
       summary: Find the nearest stores that have a product
