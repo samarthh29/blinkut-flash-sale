@@ -5,6 +5,8 @@ Built for India AI Open, Round 2.
 
 **Live link:** https://blinkut-flash-sale-is9m.onrender.com opens the dashboard (free hosting: after 15 idle minutes the first request takes about a minute)
 
+How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Services
 
 | Service | Port | Job |
@@ -27,7 +29,7 @@ Built for India AI Open, Round 2.
 | M4 Outbox, read model, replay | Done, live. Stock and order events go through outboxes to Redis streams. The catalog and notification services read them, and events can be replayed. |
 | M5 Spike protection | Done, live. Cached product lists, limits per user, backpressure (429 with Retry-After), and a waiting room for flash products. |
 | M6 Load test | Done, on the live site: 500 buyers for 100 units, 0 oversold, 0% errors. See [docs/LOAD_TEST.md](docs/LOAD_TEST.md). |
-| M7 Observability, AI ops | Structured logs with correlation IDs, RED metrics and a [dashboard](https://blinkut-flash-sale-is9m.onrender.com/dashboard) and an [AI ops server](#ai-ops) that explains error spikes from logs and metrics. Done. |
+| M7 Observability, AI ops | Done, live. Structured logs with correlation IDs, RED metrics, a [dashboard](https://blinkut-flash-sale-is9m.onrender.com/dashboard), and [AI ops tools](#ai-ops) that let an AI explain error spikes. |
 
 "Live" means it was also checked on the live link. There, 500 buyers for 100 units gave exactly 100 reservations.
 

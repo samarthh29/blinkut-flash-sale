@@ -108,4 +108,5 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 - Tested with a real outage on the local copy (reservations table locked for 9 s): the tools show "Could not reach inventory ... timeout" on checkout and "Caller stopped waiting for our answer" on inventory, so slow and not down. No measurable CPU cost per reserve.
 - .mcp.json points AI tools that open this repo to the live server.
 - M7 is complete.
-- Next: ARCHITECTURE.md, then the walkthrough practice. Nearest store and Saturday's extras only if time allows. Redeploy after each piece.
+- ARCHITECTURE.md is written (diagrams in Mermaid, which GitHub draws). Update it when the design changes.
+- Next: the walkthrough practice. Nearest store and Saturday's extras only if time allows. Redeploy after each piece.
