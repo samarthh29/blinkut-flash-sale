@@ -1,8 +1,6 @@
 import pg from "pg";
 import { requireEnv } from "./env.ts";
 
-// A pool keeps connections open and shares them between requests
-// (the same idea as HikariCP in Java).
 // A hosted database gives one DATABASE_URL. Our own Postgres uses separate settings.
 const connection = process.env.DATABASE_URL
   ? { connectionString: process.env.DATABASE_URL }
@@ -14,11 +12,17 @@ const connection = process.env.DATABASE_URL
       database: requireEnv("POSTGRES_DB"),
     };
 
-export const pool = new pg.Pool({ ...connection, max: 20 });
+// A pool keeps connections open and shares them between requests
+// (the same idea as HikariCP in Java).
+export function createPool(max: number): pg.Pool {
+  const pool = new pg.Pool({ ...connection, max, allowExitOnIdle: true });
+  // The database can close a connection nobody is using, for example when it restarts.
+  // The pool opens a new one when needed, but without this listener Node would crash.
+  pool.on("error", (error) => console.error("Idle database connection closed:", error.message));
+  return pool;
+}
 
-// The database can close a connection nobody is using, for example when it restarts.
-// The pool opens a new one when needed, but without this listener Node would crash.
-pool.on("error", (error) => console.error("Idle database connection closed:", error.message));
+export const pool = createPool(20);
 
 // Runs all the work in one transaction: everything is saved, or nothing is.
 export async function inTransaction<T>(work: (db: pg.PoolClient) => Promise<T>): Promise<T> {

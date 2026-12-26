@@ -1,5 +1,6 @@
-import { pool } from "../shared/db.ts";
 import type { Event } from "../shared/outbox.ts";
+import { catalogPool } from "./db.ts";
+import { productLists } from "./products.ts";
 
 // Each event carries the full new state, so for each product only the newest one matters.
 // The WHERE at the end skips events older than what we have, which makes repeats harmless.
@@ -15,7 +16,7 @@ const SAVE_SQL = `
       version = excluded.version, updated_at = excluded.updated_at
   WHERE p.version < excluded.version`;
 
-// Updates the catalog from a batch of events.
+// Updates the catalog from a batch of events, then drops the cached lists that changed.
 export async function applyStockEvents(events: Event[]): Promise<void> {
   // 500 sales of one product become a single write.
   const newest = new Map<string, Record<string, unknown>>();
@@ -27,5 +28,10 @@ export async function applyStockEvents(events: Event[]): Promise<void> {
       newest.set(key, { ...event.data, occurred_at: event.occurred_at });
     }
   }
-  if (newest.size > 0) await pool.query(SAVE_SQL, [JSON.stringify([...newest.values()])]);
+  if (newest.size === 0) return;
+
+  const changes = [...newest.values()];
+  await catalogPool.query(SAVE_SQL, [JSON.stringify(changes)]);
+  // Save first, drop second. The other way round, a reader in between would cache the old list.
+  for (const change of changes) productLists.remove(String(change.store_id));
 }

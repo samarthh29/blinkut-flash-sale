@@ -125,3 +125,17 @@ test("after Redis loses its data, a replay brings back events we never read", as
   await consume();
   assert.equal((await products())[0].available, 9);
 });
+
+test("the catalog answers while every shared connection is busy", async (t) => {
+  t.after(() => deleteTestData(ids.store_id, ids.product_id));
+  await applyStockEvents([event(1, 10)]);
+  // Like a rush of reserves: 20 slow queries, with more waiting behind them.
+  const rush = Promise.all(Array.from({ length: 40 }, () => pool.query("SELECT pg_sleep(0.5)")));
+
+  const start = performance.now();
+  assert.equal((await products())[0].available, 10); // Not cached yet.
+  await applyStockEvents([event(2, 9)]);
+  assert.equal((await products())[0].available, 9); // The change shows at once.
+  assert.ok(performance.now() - start < 400, "the catalog waited for the busy connections");
+  await rush;
+});

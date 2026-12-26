@@ -24,7 +24,7 @@ Built for India AI Open, Round 2.
 | M2 Reserve, confirm, release, TTL | Done, live |
 | M3 Checkout saga | Done, live |
 | M4 Outbox, read model, replay | Done, live. Stock and order events go through outboxes to Redis streams. The catalog and notification services read them, and events can be replayed. |
-| M5 Spike protection | Not started |
+| M5 Spike protection | Partly: product lists are cached and stay up when inventory is slow. Rate limits, backpressure and waiting room not started. |
 | M6 Load test | Not started. An oversell test exists (`npm run test:live`). |
 | M7 Observability, AI ops | Not started |
 
@@ -135,6 +135,13 @@ This needs `ADMIN_TOKEN` in `.env` to match the server's. New events go ahead of
 so buying and current stock are not held up. If Redis loses its data, the catalog and notification
 services ask for a replay by themselves.
 Schemas are in [docs/asyncapi.yaml](docs/asyncapi.yaml).
+
+## Handling a rush
+
+**Product lists** are cached in memory per store. A stock event removes only that store's list, after
+the new stock is saved, so the next reader gets fresh numbers. If many people ask at once, one loads
+the list and the rest wait for it. The catalog also has its own database connections, so it never
+queues behind reserves.
 
 ## AI usage
 
