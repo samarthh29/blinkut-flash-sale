@@ -14,7 +14,7 @@ Built for India AI Open, Round 2.
 | payment | 3002 | Mock payment provider. Sends signed webhooks after a delay. |
 | catalog | 3003 | Lists products from its own copy of the stock, updated from events. |
 | notification | 3004 | Turns order events into messages for the buyer, one per event. |
-| ops | 3005 | Serves the dashboard at /dashboard and the numbers behind it. |
+| ops | 3005 | Serves the dashboard at /dashboard, the numbers behind it, and the AI ops tools at /mcp. |
 | gateway | 80 | On the server, the only part reachable from outside. |
 
 ## Feature status
@@ -27,7 +27,7 @@ Built for India AI Open, Round 2.
 | M4 Outbox, read model, replay | Done, live. Stock and order events go through outboxes to Redis streams. The catalog and notification services read them, and events can be replayed. |
 | M5 Spike protection | Done, live. Cached product lists, limits per user, backpressure (429 with Retry-After), and a waiting room for flash products. |
 | M6 Load test | Done, on the live site: 500 buyers for 100 units, 0 oversold, 0% errors. See [docs/LOAD_TEST.md](docs/LOAD_TEST.md). |
-| M7 Observability, AI ops | Structured logs with correlation IDs, RED metrics and a [dashboard](https://blinkut-flash-sale-is9m.onrender.com/dashboard) are done. AI ops not started. |
+| M7 Observability, AI ops | Structured logs with correlation IDs, RED metrics and a [dashboard](https://blinkut-flash-sale-is9m.onrender.com/dashboard) and an [AI ops server](#ai-ops) that explains error spikes from logs and metrics. Done. |
 
 "Live" means it was also checked on the live link. There, 500 buyers for 100 units gave exactly 100 reservations.
 
@@ -174,6 +174,36 @@ gateway fails to pass on (502) are not seen.
 **The dashboard** at `/dashboard` shows the last 15 minutes, hour or day. It is open to everyone, because
 it holds only counts. New numbers appear after 10 to 20 seconds. It stops refreshing after 30 minutes, so a
 forgotten tab does not keep the free database awake.
+
+## AI ops
+
+`/mcp` is an MCP server: it gives an AI tools to read our logs and metrics, so you can ask it "why did
+checkout errors spike at 20:03?". The AI is whatever you use yourself, so running it costs us nothing
+and needs no key. With Claude Code:
+
+```
+claude mcp add --transport http blinkut-ops https://blinkut-flash-sale-is9m.onrender.com/mcp
+```
+
+Any other AI app that supports remote MCP servers takes the same address, without a login. Times are India time.
+
+| Tool | What it gives |
+|---|---|
+| `investigate` | The 20 minutes around a time: errors per minute, each route against the hour before, and the log lines grouped by kind |
+| `get_metrics` | Requests, errors and response times for any period up to 24 hours |
+| `search_logs` | Log lines by time, service, level or text |
+| `follow_request` | Everything about one purchase, by correlation, order or reservation ID |
+
+The tools collect facts and the AI draws the conclusion. We tried it by locking the reservations table
+for 9 seconds during 30 checkouts. The tools showed 10 failed checkouts (503), each with "Could not reach
+inventory: aborted due to timeout", and inventory saying "Caller stopped waiting for our answer". So
+inventory was slow, not down.
+
+**What it can see.** Warnings, errors, failed requests, restarts and order events are saved to `ops.logs`
+every 10 seconds. Only fields we write ourselves are kept, and addresses, users and IDs are removed from
+error texts, because the tools are public and an AI should not read text a visitor sent us. If the
+database is down, up to 500 lines wait in memory. Failures at the gateway, or the whole site being
+down, are not visible. In separate containers, lines of the payment mock and ops services are not saved.
 
 ## AI usage
 

@@ -14,6 +14,7 @@ export async function call(
   timeoutMs = 3000,
 ): Promise<Response> {
   const id = correlationId();
+  const { pathname } = new URL(url);
   const response = await fetch(url, {
     method,
     headers: {
@@ -23,9 +24,12 @@ export async function call(
     },
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(timeoutMs),
+  }).catch((error) => {
+    // "Timeout" alone would not tell us which call it was.
+    throw new Error(`${method} ${pathname} failed`, { cause: error });
   });
   if (!expected.includes(response.status)) {
-    throw new Error(`${method} ${url} answered ${response.status}`);
+    throw new Error(`${method} ${pathname} answered ${response.status}`);
   }
   return response;
 }

@@ -25,7 +25,7 @@
 	handle /api/notifications {
 		import service {$NOTIFICATION_HOST:notification}:3004
 	}
-	@ops path /dashboard /api/ops/*
+	@ops path /dashboard /mcp /api/ops/*
 	handle @ops {
 		import service {$OPS_HOST:ops}:3005
 	}

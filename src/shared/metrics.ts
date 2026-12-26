@@ -7,6 +7,7 @@ import type { FastifyInstance } from "fastify";
 import { pool } from "./db.ts";
 import { arrivedAt } from "./overload.ts";
 import { repeat } from "./repeat.ts";
+import { saveLogs } from "./savedLogs.ts";
 
 const SAVE_EVERY_MS = 10_000;
 
@@ -93,6 +94,7 @@ export function measureRequests(app: FastifyInstance, service: string): void {
       app.log,
       async () => {
         await counter.save(service);
+        await saveLogs(); // The kept log lines go along, at the same pace.
         return false;
       },
       SAVE_EVERY_MS,
@@ -100,6 +102,9 @@ export function measureRequests(app: FastifyInstance, service: string): void {
   });
   app.addHook("onClose", async () => {
     await stop();
-    await counter.save(service).catch((error) => app.log.error(error, "Last metrics not saved"));
+    await counter
+      .save(service)
+      .then(saveLogs)
+      .catch((error) => app.log.error(error, "Last metrics not saved"));
   });
 }

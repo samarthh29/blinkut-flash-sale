@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "blinkut-ops": {
+      "type": "http",
+      "url": "https://blinkut-flash-sale-is9m.onrender.com/mcp"
+    }
+  }
+}

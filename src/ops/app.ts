@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createApp } from "../shared/app.ts";
 import { healthRoute } from "../shared/health.ts";
+import { mcpRoute } from "./mcp.ts";
 import { type Metrics, readMetrics } from "./readMetrics.ts";
 
 const page = readFileSync(new URL("./dashboard.html", import.meta.url), "utf8");
@@ -14,6 +15,7 @@ const CACHE_MS = 5000;
 export function buildApp(options: { logger: boolean }) {
   const app = createApp("ops", options);
   healthRoute(app);
+  mcpRoute(app);
 
   app.get("/dashboard", async (_request, reply) =>
     reply

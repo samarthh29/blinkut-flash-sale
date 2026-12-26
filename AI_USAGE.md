@@ -27,3 +27,4 @@ Tool: Claude Code (Anthropic).
 | 26 Dec 2026 | Wrote the k6 load tests, ran them on the live site, profiled the server and wrote up the results. |
 | 26 Dec 2026 | Wrote correlation IDs, request metrics and their tests. Found and fixed unexpected errors that were not logged. |
 | 26 Dec 2026 | Wrote the dashboard, its API and tests. It showed that failed checkouts were counted as "too busy", which is now fixed and tested. |
+| 26 Dec 2026 | Wrote the saved logs and the MCP server for AI ops, with tests. Tested them on an outage we caused on purpose. |
