@@ -1,9 +1,8 @@
 import { jwtVerify, SignJWT } from "jose";
-import { requireEnv } from "./env.ts";
+import { signingKey } from "./signingKey.ts";
 
 export const PASS_SECONDS = 120;
 
-const secret = new TextEncoder().encode(requireEnv("AUTH_SECRET"));
 const AUDIENCE = "waiting-room"; // Login tokens do not have this, so they never work as a pass.
 
 interface Turn {
@@ -20,13 +19,13 @@ export function createPass({ userId, storeId, productId }: Turn): Promise<string
     .setProtectedHeader({ alg: "HS256" })
     .setAudience(AUDIENCE)
     .setExpirationTime(`${PASS_SECONDS}s`)
-    .sign(secret);
+    .sign(signingKey);
 }
 
 export async function isValidPass(pass: unknown, turn: Turn): Promise<boolean> {
   if (typeof pass !== "string") return false;
   try {
-    const { payload } = await jwtVerify(pass, secret, { algorithms: ["HS256"], audience: AUDIENCE });
+    const { payload } = await jwtVerify(pass, signingKey, { algorithms: ["HS256"], audience: AUDIENCE });
     return (
       payload.user === turn.userId &&
       payload.store === turn.storeId &&

@@ -19,6 +19,8 @@
     "test:live": "node scripts/liveOversellTest.ts",
     "test:orders": "node scripts/liveOrderTest.ts",
     "test:flash": "node scripts/liveFlashSale.ts",
+    "load": "node scripts/load.ts flashSale.js",
+    "load:limit": "node scripts/load.ts limit.js",
     "deploy": "git push"
   },
   "dependencies": {

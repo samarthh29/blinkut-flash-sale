@@ -1,7 +1,5 @@
 import { jwtVerify, SignJWT } from "jose";
-import { requireEnv } from "./env.ts";
-
-const secret = new TextEncoder().encode(requireEnv("AUTH_SECRET"));
+import { signingKey } from "./signingKey.ts";
 
 // The token contains the user's ID and a signature made with our secret.
 // Any service can check it without a database lookup.
@@ -11,7 +9,7 @@ export function createToken(userId: string): Promise<string> {
     .setSubject(userId)
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(secret);
+    .sign(signingKey);
 }
 
 // Takes the "Authorization: Bearer <token>" header and returns the user's ID,
@@ -19,7 +17,7 @@ export function createToken(userId: string): Promise<string> {
 export async function readUserId(header: string | undefined): Promise<string | null> {
   if (!header?.startsWith("Bearer ")) return null;
   try {
-    const { payload } = await jwtVerify(header.slice("Bearer ".length), secret, {
+    const { payload } = await jwtVerify(header.slice("Bearer ".length), signingKey, {
       algorithms: ["HS256"],
     });
     return payload.sub ?? null;
