@@ -107,10 +107,12 @@ export function checkoutRoutes(app: FastifyInstance, clients: Clients): void {
       const wait = limiter.check(userId);
       if (wait > 0) return tryLater(reply, "Too many requests", wait);
 
-      const result = await gate.run(() =>
-        checkout(request, reply, clients, userId),
-      );
-      return result ?? tooBusy(reply);
+      // The answer goes in an object, because it is undefined when checkout() has already sent an
+      // error itself. Without the object, that would look like "no turn at the gate".
+      const turn = await gate.run(async () => ({
+        answer: await checkout(request, reply, clients, userId),
+      }));
+      return turn ? turn.answer : tooBusy(reply);
     },
   );
 

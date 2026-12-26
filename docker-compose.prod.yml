@@ -123,6 +123,29 @@ services:
       timeout: 3s
       retries: 10
 
+  # The dashboard. It reads what the other services measured.
+  ops:
+    build:
+      context: .
+      target: services
+    restart: unless-stopped
+    command: ["node", "src/ops/server.ts"]
+    environment:
+      HOST: 0.0.0.0
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:?set it in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set it in .env}
+    depends_on:
+      # Inventory updates all the tables when it starts.
+      inventory:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3005/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   # The mock payment provider. It sends its webhooks to checkout.
   payment:
     build:
@@ -134,7 +157,7 @@ services:
       HOST: 0.0.0.0
       WEBHOOK_URL: http://checkout:3001/api/payments/webhook
       PAYMENT_DELAY_MS: ${PAYMENT_DELAY_MS:-1000}
-      PAYMENT_FAILURE_RATE: ${PAYMENT_FAILURE_RATE:-0.02}
+      PAYMENT_FAILURE_RATE: ${PAYMENT_FAILURE_RATE:-0}
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?set it in .env}
       SERVICE_TOKEN: ${SERVICE_TOKEN:?set it in .env}
     healthcheck:
@@ -161,4 +184,6 @@ services:
       catalog:
         condition: service_healthy
       notification:
+        condition: service_healthy
+      ops:
         condition: service_healthy

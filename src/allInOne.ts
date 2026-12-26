@@ -11,6 +11,7 @@ await import("./inventory/server.ts");
 await import("./checkout/server.ts");
 await import("./catalog/server.ts");
 await import("./notification/server.ts");
+await import("./ops/server.ts");
 
 // Start the gateway last, so nothing is public until the services are ready.
 const local = "127.0.0.1";
@@ -24,6 +25,7 @@ const gateway = spawn("caddy", ["run", "--config", "deploy/Caddyfile"], {
     CHECKOUT_HOST: local,
     CATALOG_HOST: local,
     NOTIFICATION_HOST: local,
+    OPS_HOST: local,
   },
   stdio: "inherit",
 });

@@ -25,6 +25,14 @@
 	handle /api/notifications {
 		import service {$NOTIFICATION_HOST:notification}:3004
 	}
+	@ops path /dashboard /api/ops/*
+	handle @ops {
+		import service {$OPS_HOST:ops}:3005
+	}
+	# Visitors of the bare address see the dashboard.
+	handle / {
+		redir * /dashboard
+	}
 	handle /api/* {
 		import service {$INVENTORY_HOST:inventory}:3000
 	}

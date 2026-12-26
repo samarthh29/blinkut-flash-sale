@@ -3,7 +3,7 @@
 Backend for a flash sale across 500 dark stores that never sells more than it has.
 Built for India AI Open, Round 2.
 
-**Live link:** https://blinkut-flash-sale-is9m.onrender.com (free hosting: after 15 idle minutes the first request takes about a minute)
+**Live link:** https://blinkut-flash-sale-is9m.onrender.com opens the dashboard (free hosting: after 15 idle minutes the first request takes about a minute)
 
 ## Services
 
@@ -14,19 +14,20 @@ Built for India AI Open, Round 2.
 | payment | 3002 | Mock payment provider. Sends signed webhooks after a delay. |
 | catalog | 3003 | Lists products from its own copy of the stock, updated from events. |
 | notification | 3004 | Turns order events into messages for the buyer, one per event. |
+| ops | 3005 | Serves the dashboard at /dashboard and the numbers behind it. |
 | gateway | 80 | On the server, the only part reachable from outside. |
 
 ## Feature status
 
 | Item | Status |
 |---|---|
-| M1 API docs, event schemas, auth | Partly: [OpenAPI](docs/openapi.yaml), user tokens and service tokens. [AsyncAPI](docs/asyncapi.yaml) for events. Kept up to date with each piece. |
+| M1 API docs, event schemas, auth | Done. [OpenAPI](docs/openapi.yaml) for the API and [AsyncAPI](docs/asyncapi.yaml) for events. Tokens for users and between services. |
 | M2 Reserve, confirm, release, TTL | Done, live |
 | M3 Checkout saga | Done, live |
 | M4 Outbox, read model, replay | Done, live. Stock and order events go through outboxes to Redis streams. The catalog and notification services read them, and events can be replayed. |
 | M5 Spike protection | Done, live. Cached product lists, limits per user, backpressure (429 with Retry-After), and a waiting room for flash products. |
 | M6 Load test | Done, on the live site: 500 buyers for 100 units, 0 oversold, 0% errors. See [docs/LOAD_TEST.md](docs/LOAD_TEST.md). |
-| M7 Observability, AI ops | Structured logs with correlation IDs and RED metrics are done. Dashboard and AI ops not started. |
+| M7 Observability, AI ops | Structured logs with correlation IDs, RED metrics and a [dashboard](https://blinkut-flash-sale-is9m.onrender.com/dashboard) are done. AI ops not started. |
 
 "Live" means it was also checked on the live link. There, 500 buyers for 100 units gave exactly 100 reservations.
 
@@ -38,7 +39,7 @@ You need Node 26 and Docker.
 2. `npm install`
 3. `docker compose up -d --wait` starts Postgres and Redis.
 4. `npm run migrate` creates the tables.
-5. In five terminals: `npm run start:inventory`, `npm run start:checkout`, `npm run start:catalog`, `npm run start:notification`, `npm run start:payment`
+5. In six terminals: `npm run start:inventory`, `npm run start:checkout`, `npm run start:catalog`, `npm run start:notification`, `npm run start:payment`, `npm run start:ops`
 
 `npm test` runs all the tests. To run everything in containers like the server does:
 
@@ -169,6 +170,10 @@ Stock events and refused requests (429) are not traced, to save CPU in a rush.
 counted in memory and saved to `ops.request_counts` every 10 seconds, so the history survives restarts.
 Durations include the wait at the gateway. The mock payment provider is not measured, and requests the
 gateway fails to pass on (502) are not seen.
+
+**The dashboard** at `/dashboard` shows the last 15 minutes, hour or day. It is open to everyone, because
+it holds only counts. New numbers appear after 10 to 20 seconds. It stops refreshing after 30 minutes, so a
+forgotten tab does not keep the free database awake.
 
 ## AI usage
 

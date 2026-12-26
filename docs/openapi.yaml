@@ -158,6 +158,46 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/TryLater" }
 
+  /api/ops/metrics:
+    get:
+      summary: Request rate, errors and response times
+      description: The numbers behind the page at /dashboard. Holds only counts, so it needs no login.
+      operationId: readMetrics
+      tags: [Operations]
+      security: []
+      parameters:
+        - name: minutes
+          in: query
+          description: How far to look back
+          schema: { type: integer, enum: [15, 60, 1440], default: 15 }
+      responses:
+        "200":
+          description: The numbers, at most 5 seconds old
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  from: { type: string, format: date-time }
+                  to: { type: string, format: date-time }
+                  step_seconds: { type: integer }
+                  total: { $ref: "#/components/schemas/Numbers" }
+                  timeline:
+                    type: array
+                    description: One entry per step. Each one is Numbers plus the time.
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/Numbers"
+                        - { type: object, properties: { at: { type: string, format: date-time } } }
+                  routes:
+                    type: array
+                    description: Also includes calls between our own services.
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/Numbers"
+                        - { type: object, properties: { service: { type: string }, route: { type: string } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
   /api/cart/reserve:
     post:
       summary: Hold units for a few minutes
@@ -365,6 +405,16 @@ components:
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   schemas:
+    Numbers:
+      type: object
+      required: [requests, errors, too_busy, conflicts, p50_ms, p95_ms]
+      properties:
+        requests: { type: integer }
+        errors: { type: integer, description: Answers with a 5xx status }
+        too_busy: { type: integer, description: 429 answers }
+        conflicts: { type: integer, description: "409 answers, mostly sold out" }
+        p50_ms: { type: [integer, "null"], description: Estimated from buckets. Null without requests. }
+        p95_ms: { type: [integer, "null"] }
     Error:
       type: object
       required: [error]

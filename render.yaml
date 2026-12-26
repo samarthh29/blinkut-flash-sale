@@ -42,5 +42,6 @@ services:
         value: "true"
       - key: PAYMENT_DELAY_MS
         value: "1000"
+      # No random failures here. Send X-Mock-Payment: fail with a checkout to see one.
       - key: PAYMENT_FAILURE_RATE
-        value: "0.02"
+        value: "0"

@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blinkut flash sale: live numbers</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f6f6f6, #111111);
+    --surface: light-dark(#ffffff, #191919);
+    --text: light-dark(#191919, #efefef);
+    --text-2: light-dark(#666666, #9c9c9c);
+    --line: light-dark(#e6e6e6, #2e2e2e);
+    --series-1: light-dark(#257de0, #338ced);
+    --series-2: light-dark(#f47230, #e76624);
+    --critical: #dc3c3d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 15px; margin: 0; }
+  p { margin: 0; }
+  .quiet { color: var(--text-2); font-size: 13px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 16px 0; }
+  .ranges { display: flex; gap: 4px; }
+  button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  button[aria-pressed="true"] { border-color: var(--text); font-weight: 600; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; }
+  .tile b { display: block; font-size: 28px; font-weight: 600; line-height: 1.3; }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 12px; margin: 12px 0; }
+  .wide { grid-column: 1 / -1; }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--text-2); margin-top: 2px; min-height: 19px; }
+  .key { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+  .plot { position: relative; margin-top: 8px; }
+  svg { display: block; width: 100%; height: 190px; overflow: visible; }
+  svg text { fill: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .tip { position: absolute; top: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 10px; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 8px #0002; }
+  .tip b { margin-right: 6px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap;
+    font-variant-numeric: tabular-nums; }
+  th { color: var(--text-2); font-weight: 500; font-size: 13px; }
+  th.name, td.name { text-align: left; }
+  .bad { color: var(--critical); font-weight: 600; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; }
+  #content.loading { opacity: .5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Blinkut flash sale: live numbers</h1>
+  <p class="quiet">Every request from outside, measured from the moment it reached our gateway.</p>
+
+  <div class="bar">
+    <div class="ranges" role="group" aria-label="Time range">
+      <button data-minutes="15">15 minutes</button>
+      <button data-minutes="60">1 hour</button>
+      <button data-minutes="1440">24 hours</button>
+    </div>
+    <span class="quiet" id="state" role="status">Loading</span>
+    <button id="resume" hidden>Resume</button>
+  </div>
+
+  <div id="content">
+    <div class="tiles" id="tiles"></div>
+    <div class="charts">
+      <section class="card wide" id="rate"></section>
+      <section class="card" id="errors"></section>
+      <section class="card" id="duration"></section>
+    </div>
+    <section class="card">
+      <h2>By service and route</h2>
+      <p class="quiet">Includes calls between our own services. Sold out (409) and too busy (429) are correct answers, not errors.</p>
+      <div class="scroll" id="routes"></div>
+    </section>
+    <details class="card">
+      <summary>The charts as a table</summary>
+      <div class="scroll" id="numbers"></div>
+    </details>
+  </div>
+</main>
+
+<script>
+const REFRESH_MS = 10_000;
+const PAUSE_AFTER_MS = 30 * 60_000; // A forgotten tab must not keep our free database awake.
+
+const byId = (id) => document.getElementById(id);
+let minutes = 15;
+let watchingSince = Date.now();
+let timer;
+
+// Builds an element. Text always goes in as text, never as HTML.
+function el(tag, attributes = {}, ...children) {
+  const node = tag.startsWith("svg:")
+    ? document.createElementNS("http://www.w3.org/2000/svg", tag.slice(4))
+    : document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
+
+const count = (n) => n.toLocaleString("en-IN");
+const rate = (n) => (n === 0 || n >= 10 ? n.toFixed(0) : n.toFixed(1));
+const percent = (n) => `${n === 0 || n >= 10 ? n.toFixed(0) : n.toFixed(1)}%`;
+const time = (ms) => (ms === null ? "–" : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`);
+const clock = (at, withSeconds) => new Date(at).toLocaleTimeString([], {
+  hour: "2-digit", minute: "2-digit", ...(withSeconds && { second: "2-digit" }),
+});
+const errorShare = (n) => (n.requests === 0 ? null : (n.errors / n.requests) * 100);
+
+// The first round number at or above the highest value, so the axis has clean steps.
+function niceTop(highest, smallest) {
+  const value = Math.max(highest, smallest);
+  const size = 10 ** Math.floor(Math.log10(value));
+  return [1, 2, 4, 5, 10].map((n) => n * size).find((n) => n >= value);
+}
+
+// Draws lines over time. "series" is [{ name, color, values }], where null means no data.
+function drawChart(section, { title, note, series, format, smallestTop, points, step }) {
+  const box = el("div", { class: "plot" });
+  section.replaceChildren(
+    el("h2", {}, title),
+    el("div", { class: "legend" }, ...(series.length > 1
+      ? series.map(({ name, color }) =>
+          el("span", {}, el("i", { class: "key", style: `background:${color}` }), name))
+      : [note])),
+    box,
+  );
+  const width = box.clientWidth;
+  const height = 190;
+  const [left, right, top, bottom] = [52, 8, 8, 24];
+  const max = niceTop(Math.max(0, ...series.flatMap(({ values }) => values)), smallestTop);
+  const x = (i) => left + (i / Math.max(points.length - 1, 1)) * (width - left - right);
+  const y = (value) => height - bottom - (value / max) * (height - top - bottom);
+
+  const svg = el("svg:svg", { viewBox: `0 0 ${width} ${height}`, tabindex: "0", role: "img",
+    "aria-label": `${title}. Use the arrow keys to read values. All values are in the table below.` });
+  for (const share of [0, 0.5, 1]) {
+    const at = y(max * share);
+    svg.append(
+      el("svg:line", { x1: left, x2: width - right, y1: at, y2: at, stroke: "var(--line)" }),
+      el("svg:text", { x: left - 8, y: at + 4, "text-anchor": "end" }, format(max * share)),
+    );
+  }
+  const labels = width < 500 ? 3 : 5;
+  for (let n = 0; n < labels; n++) {
+    const i = Math.round((n / (labels - 1)) * (points.length - 1));
+    svg.append(el("svg:text", { x: x(i), y: height - 4,
+      "text-anchor": n === 0 ? "start" : n === labels - 1 ? "end" : "middle" }, clock(points[i].at)));
+  }
+  for (const { color, values } of series) {
+    let path = "";
+    values.forEach((value, i) => {
+      if (value === null) return;
+      const alone = values[i - 1] == null && values[i + 1] == null;
+      if (alone) svg.append(el("svg:circle", { cx: x(i), cy: y(value), r: 4, fill: color }));
+      path += `${values[i - 1] == null ? "M" : "L"}${x(i)},${y(value)}`;
+    });
+    svg.append(el("svg:path", { d: path, fill: "none", stroke: color, "stroke-width": 2,
+      "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  }
+
+  // The line and box that follow the pointer, or the arrow keys.
+  const cross = el("svg:line", { y1: top, y2: height - bottom, stroke: "var(--text-2)", visibility: "hidden" });
+  const tip = el("div", { class: "tip", hidden: "" });
+  svg.append(cross);
+  box.append(svg, tip);
+  let selected = points.length - 1;
+  const show = (i) => {
+    selected = Math.min(Math.max(i, 0), points.length - 1);
+    cross.setAttribute("x1", x(selected));
+    cross.setAttribute("x2", x(selected));
+    cross.setAttribute("visibility", "visible");
+    tip.replaceChildren(
+      el("div", { class: "quiet" }, clock(points[selected].at, step < 60)),
+      ...series.map(({ name, color, values }) => el("div", {},
+        el("i", { class: "key", style: `background:${color}` }),
+        el("b", {}, values[selected] === null ? "no requests" : format(values[selected])), name)),
+    );
+    tip.hidden = false;
+    const beside = x(selected) + 12;
+    tip.style.left = `${beside + tip.offsetWidth > width ? x(selected) - 12 - tip.offsetWidth : beside}px`;
+  };
+  const hide = () => {
+    cross.setAttribute("visibility", "hidden");
+    tip.hidden = true;
+  };
+  svg.addEventListener("pointermove", (event) => {
+    const position = event.clientX - svg.getBoundingClientRect().left - left;
+    show(Math.round((position / (width - left - right)) * (points.length - 1)));
+  });
+  svg.addEventListener("pointerleave", hide);
+  svg.addEventListener("focus", () => svg.matches(":focus-visible") && show(selected));
+  svg.addEventListener("blur", hide);
+  svg.addEventListener("keydown", (event) => {
+    const move = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!move) return;
+    event.preventDefault();
+    show(selected + move);
+  });
+}
+
+function drawTable(target, columns, rows) {
+  const row = (tag, cells) => el("tr", {}, ...cells.map((cell, i) => {
+    const { text, bad } = typeof cell === "object" ? cell : { text: cell };
+    return el(tag, { class: `${columns[i].name ? "name" : ""} ${bad ? "bad" : ""}` }, text);
+  }));
+  byId(target).replaceChildren(el("table", {},
+    el("thead", {}, row("th", columns.map(({ title }) => title))),
+    el("tbody", {}, ...rows.map((cells) => row("td", cells)))));
+}
+
+function draw(metrics, health) {
+  const { total, timeline, routes, step_seconds: step } = metrics;
+  const errors = errorShare(total);
+  const tile = (label, value, note) =>
+    el("div", { class: "card tile" }, el("span", { class: "quiet" }, label), el("b", {}, value),
+      el("span", { class: "quiet" }, note));
+  byId("tiles").replaceChildren(
+    tile("Requests", count(total.requests), `${rate(Math.max(0, ...timeline.map((p) => p.requests / step)))} per second at the peak`),
+    tile("Errors", errors === null ? "–" : percent(errors), total.errors ? `⚠ ${count(total.errors)} failed` : "✓ none failed"),
+    tile("Response time, p95", time(total.p95_ms), `half took under ${time(total.p50_ms)}`),
+    tile("Too busy (429)", count(total.too_busy), "told to try again"),
+    tile("Events waiting", health ? count(health.events_waiting ?? 0) : "–", "stock news not sent yet"),
+  );
+
+  const shared = { points: timeline, step };
+  const every = step < 60 ? `${step} seconds` : step === 60 ? "minute" : `${step / 60} minutes`;
+  drawChart(byId("rate"), { ...shared, title: "Requests per second", note: `Average for every ${every}`,
+    format: rate, smallestTop: 1,
+    series: [{ name: "requests per second", color: "var(--series-1)", values: timeline.map((p) => p.requests / step) }] });
+  drawChart(byId("errors"), { ...shared, title: "Errors", note: "Share of requests that we failed (5xx)",
+    format: percent, smallestTop: 1,
+    series: [{ name: "failed", color: "var(--series-1)", values: timeline.map(errorShare) }] });
+  drawChart(byId("duration"), { ...shared, title: "Response time", format: time, smallestTop: 100,
+    series: [
+      { name: "median", color: "var(--series-1)", values: timeline.map((p) => p.p50_ms) },
+      { name: "p95", color: "var(--series-2)", values: timeline.map((p) => p.p95_ms) },
+    ] });
+
+  const numbers = (n) => [count(n.requests), count(n.conflicts), count(n.too_busy),
+    { text: count(n.errors), bad: n.errors > 0 }, time(n.p50_ms), time(n.p95_ms)];
+  const titles = ["Requests", "409", "429", "Errors", "Median", "p95"].map((title) => ({ title }));
+  drawTable("routes", [{ title: "Service", name: true }, { title: "Route", name: true }, ...titles],
+    routes.map((r) => [r.service, r.route, ...numbers(r)]));
+  drawTable("numbers", [{ title: "Time", name: true }, ...titles],
+    timeline.filter((p) => p.requests > 0).reverse().map((p) => [clock(p.at, true), ...numbers(p)]));
+}
+
+async function load() {
+  clearTimeout(timer);
+  const asked = minutes;
+  try {
+    const answers = await Promise.all([`/api/ops/metrics?minutes=${asked}`, "/health"].map((url) => fetch(url)));
+    if (!answers[0].ok) throw new Error(`the server answered ${answers[0].status}`);
+    const metrics = await answers[0].json();
+    const health = answers[1].ok ? await answers[1].json() : null;
+    if (asked !== minutes) return; // Someone chose another range meanwhile.
+    draw(metrics, health);
+    byId("content").classList.remove("loading");
+    byId("state").textContent = `Updated ${clock(Date.now(), true)}, again every 10 seconds`;
+  } catch (error) {
+    byId("state").textContent = `Could not update: ${error.message}. Trying again.`;
+  }
+  if (Date.now() - watchingSince > PAUSE_AFTER_MS) {
+    byId("state").textContent = "Paused after 30 minutes";
+    byId("resume").hidden = false;
+  } else if (!document.hidden) {
+    timer = setTimeout(load, REFRESH_MS);
+  }
+}
+
+function choose(value) {
+  minutes = value;
+  for (const button of document.querySelectorAll("[data-minutes]")) {
+    button.setAttribute("aria-pressed", Number(button.dataset.minutes) === minutes);
+  }
+  byId("content").classList.add("loading");
+  load();
+}
+
+function resume() {
+  watchingSince = Date.now();
+  byId("resume").hidden = true;
+  load();
+}
+
+for (const button of document.querySelectorAll("[data-minutes]")) {
+  button.addEventListener("click", () => choose(Number(button.dataset.minutes)));
+}
+byId("resume").addEventListener("click", resume);
+document.addEventListener("visibilitychange", () => (document.hidden ? clearTimeout(timer) : resume()));
+choose(15);
+</script>
+</body>
+</html>

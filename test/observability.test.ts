@@ -91,6 +91,31 @@ test("one ID follows a purchase through every service, up to the message", async
   assert.equal(notified, id);
 });
 
+test("a failed checkout is logged with the status that the buyer got", async (t) => {
+  const unreachable = createClients("http://127.0.0.1:1", "http://127.0.0.1:1");
+  const broken = buildCheckout({ clients: unreachable, logger: false });
+  t.after(() => broken.close());
+  await broken.listen({ host: "127.0.0.1", port: 0 });
+  for (const [app, wanted] of [[broken, 503], [checkout, 404]] as const) {
+    const logged: number[] = [];
+    t.mock.method(app.log, "info", (fields: { status: number }) => logged.push(fields.status));
+    // Over a real connection: with inject() the log line is written earlier, which hid a bug.
+    const response = await fetch(`${app.listeningOrigin}/api/checkout`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "idempotency-key": randomUUID(),
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ reservation_id: randomUUID() }),
+    });
+    assert.equal(response.status, wanted);
+    await response.text();
+    await sleep(50);
+    assert.deepEqual(logged, [wanted]);
+  }
+});
+
 test("strange IDs are replaced, and requests do not mix up their IDs", async () => {
   for (const bad of ["short", "has spaces in it", "x".repeat(65), 'quote"{}":injected']) {
     const response = await inventory.inject({ url: "/x", headers: { "x-correlation-id": bad } });

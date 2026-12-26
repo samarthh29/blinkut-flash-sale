@@ -11,6 +11,7 @@
     "start:checkout": "node --env-file-if-exists=.env src/checkout/server.ts",
     "start:catalog": "node --env-file-if-exists=.env src/catalog/server.ts",
     "start:notification": "node --env-file-if-exists=.env src/notification/server.ts",
+    "start:ops": "node --env-file-if-exists=.env src/ops/server.ts",
     "start:payment": "node --env-file-if-exists=.env src/payment/server.ts",
     "rebuild": "node --env-file-if-exists=.env scripts/rebuildCatalog.ts",
     "webhook": "node --env-file-if-exists=.env scripts/sendWebhook.ts",
