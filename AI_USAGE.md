@@ -33,3 +33,4 @@ Tool: Claude Code (Anthropic).
 | 26 Dec 2026 | Wrote the chaos test, and checked it by breaking the code on purpose. |
 | 26 Dec 2026 | Wrote the dead-letter queue, its replay tool and tests. |
 | 27 Dec 2026 | Wrote the restock suggestions and tests. |
+| 27 Dec 2026 | Checked the live site and a fresh clone against the brief, and updated the docs. |

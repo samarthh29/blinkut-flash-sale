@@ -7,6 +7,22 @@ Built for India AI Open, Round 2.
 
 How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Try it in a minute
+
+With Node installed, against the live site. The first command may need a minute to wake it.
+
+```
+git clone https://github.com/samarthh29/blinkut-flash-sale.git
+cd blinkut-flash-sale
+npm ci
+npm run test:live -- https://blinkut-flash-sale-is9m.onrender.com
+npm run test:orders -- https://blinkut-flash-sale-is9m.onrender.com
+```
+
+The first test sends 500 reserves at once for 100 units: exactly 100 succeed. The second buys something, makes one
+payment fail, and checks both orders and their messages. Then look at the
+[dashboard](https://blinkut-flash-sale-is9m.onrender.com/dashboard).
+
 ## Services
 
 | Service | Port | Job |
@@ -24,8 +40,8 @@ How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Item | Status |
 |---|---|
 | M1 API docs, event schemas, auth | Done. [OpenAPI](docs/openapi.yaml) for the API and [AsyncAPI](docs/asyncapi.yaml) for events. Tokens for users and between services. |
-| M2 Reserve, confirm, release, TTL | Done, live |
-| M3 Checkout saga | Done, live |
+| M2 Reserve, confirm, release, TTL | Done, live. Holds last 5 minutes, then a sweeper returns the units. |
+| M3 Checkout saga | Done, live. Signed webhooks, release or refund when something fails, and safe repeats with `Idempotency-Key`. |
 | M4 Outbox, read model, replay | Done, live. Stock and order events go through outboxes to Redis streams. The catalog and notification services read them, and events can be replayed. |
 | M5 Spike protection | Done, live. Cached product lists, limits per user, backpressure (429 with Retry-After), and a waiting room for flash products. |
 | M6 Load test | Done, on the live site: 500 buyers for 100 units, 0 oversold, 0% errors. See [docs/LOAD_TEST.md](docs/LOAD_TEST.md). |

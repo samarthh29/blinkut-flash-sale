@@ -40,6 +40,9 @@ try to reserve the same product at once, and there are 100 units.
 were no 429s in these runs. The p95 is high because it is the wait of the 500 who arrive in the same
 moment. The waiting room (`npm run test:flash`) is our answer to that, and this test does not use it.
 
+Run again on 27 Dec 2026 with the final code (commit 4190c5a): 29.8 requests per second, 0% errors, p95 5056 ms,
+100 of 100 sold, 0 oversold, and all orders finished.
+
 ## The limit (load/limit.js)
 
 Reserves of one product at a steady rate, 10 seconds per step. There were no errors at any step.
