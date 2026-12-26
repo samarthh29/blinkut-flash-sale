@@ -4,9 +4,13 @@ import { createReplay } from "../shared/replay.ts";
 import { onShutdown } from "../shared/shutdown.ts";
 import { buildApp } from "./app.ts";
 import { applyStockEvents } from "./applyEvents.ts";
+import { WaitingRoom } from "./waitingRoom.ts";
 
 const replay = createReplay(process.env.INVENTORY_URL ?? "http://127.0.0.1:3000");
-const app = buildApp({ replay, adminToken: process.env.ADMIN_TOKEN, logger: true });
+// The waiting room needs its own connection: the consumer below blocks the other one.
+const roomRedis = connectRedis(console);
+const room = new WaitingRoom(roomRedis);
+const app = buildApp({ replay, room, adminToken: process.env.ADMIN_TOKEN, logger: true });
 
 await app.listen({
   host: process.env.HOST ?? "127.0.0.1",

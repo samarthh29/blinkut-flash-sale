@@ -24,7 +24,7 @@ Built for India AI Open, Round 2.
 | M2 Reserve, confirm, release, TTL | Done, live |
 | M3 Checkout saga | Done, live |
 | M4 Outbox, read model, replay | Done, live. Stock and order events go through outboxes to Redis streams. The catalog and notification services read them, and events can be replayed. |
-| M5 Spike protection | Partly: product lists are cached and stay up when inventory is slow. Rate limits per user and backpressure (429 with Retry-After). Waiting room not started. |
+| M5 Spike protection | Done, live. Cached product lists, limits per user, backpressure (429 with Retry-After), and a waiting room for flash products. |
 | M6 Load test | Not started. An oversell test exists (`npm run test:live`). |
 | M7 Observability, AI ops | Not started |
 
@@ -46,6 +46,7 @@ You need Node 26 and Docker.
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --wait
 npm run test:live -- http://localhost
 npm run test:orders -- http://localhost
+npm run test:flash -- http://localhost
 ```
 
 ## Test logins
@@ -151,6 +152,11 @@ queues behind reserves.
 
 Reserves can use at most 10 of the 20 database connections and checkouts 5, so buyers who already
 hold units can still pay, and expired holds still go back to stock.
+
+**Waiting room:** products set up with `"flash": true` need a pass to be reserved. Other products are
+not affected. The app calls `POST /api/waiting-room` to take a number, asks again until it is ready,
+and sends the pass as `X-Waiting-Room-Pass` with the reserve. Each line lets in
+`WAITING_ROOM_PER_SECOND` buyers. If Redis is down there is no line, and everyone gets a pass.
 
 ## AI usage
 

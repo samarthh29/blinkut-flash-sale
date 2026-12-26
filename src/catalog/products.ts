@@ -8,7 +8,7 @@ export const productLists = new StoreCache(loadProducts);
 // so a cached list needs no work at all to send.
 async function loadProducts(storeId: string): Promise<string> {
   const result = await catalogPool.query(
-    `SELECT product_id, name, price_paise, available, updated_at
+    `SELECT product_id, name, price_paise, available, flash, updated_at
      FROM catalog.products WHERE store_id = $1 ORDER BY name, product_id`,
     [storeId],
   );

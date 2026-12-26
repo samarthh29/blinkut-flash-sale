@@ -33,6 +33,7 @@ paths:
                 product_id: { type: string }
                 stock: { type: integer, minimum: 0, maximum: 1000000 }
                 users: { type: integer, minimum: 1, maximum: 10000, description: How many users to create }
+                flash: { type: boolean, default: false, description: Sell this product through the waiting room }
             example: { store_id: store-1, product_id: milk, stock: 100, users: 2 }
       responses:
         "200":
@@ -79,12 +80,13 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [product_id, name, price_paise, available, updated_at]
+                      required: [product_id, name, price_paise, available, flash, updated_at]
                       properties:
                         product_id: { type: string }
                         name: { type: string }
                         price_paise: { type: integer }
                         available: { type: integer }
+                        flash: { type: boolean, description: Needs a pass from the waiting room }
                         updated_at: { type: string, format: date-time, description: When the stock last changed }
 
   /api/admin/catalog/rebuild:
@@ -111,11 +113,57 @@ paths:
                   events_replayed: { type: integer }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  /api/waiting-room:
+    post:
+      summary: Join the line for a flash product, or ask if it is your turn
+      description: >
+        Call it once to join, then again after retry_after seconds until the status is "ready".
+        Asking again never costs you your place. Send the pass with POST /api/cart/reserve.
+        Products that are not flash answer "ready" without a pass.
+      operationId: visitWaitingRoom
+      tags: [Buying]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [store_id, product_id]
+              properties:
+                store_id: { type: string }
+                product_id: { type: string }
+      responses:
+        "200":
+          description: Where you are in the line
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [waiting, ready, sold_out] }
+                  position: { type: integer, description: Only when waiting. Your place in line. }
+                  retry_after: { type: integer, description: Only when waiting. Seconds until you should ask again. }
+                  pass: { type: string, description: Only when ready. For you and this product only. }
+                  expires_in: { type: integer, description: Seconds the pass is valid }
+              examples:
+                waiting: { value: { status: waiting, position: 42, retry_after: 5 } }
+                ready: { value: { status: ready, pass: eyJhbGciOi..., expires_in: 120 } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TryLater" }
+
   /api/cart/reserve:
     post:
       summary: Hold units for a few minutes
       operationId: reserve
       tags: [Buying]
+      parameters:
+        - name: X-Waiting-Room-Pass
+          in: header
+          description: Needed for flash products only.
+          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -140,6 +188,9 @@ paths:
                   reservation_id: { type: string, format: uuid }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: This is a flash product, and the pass is missing, expired or not yours
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "409":
           description: Sold out. Nothing was held.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }

@@ -6,14 +6,16 @@ import { productLists } from "./products.ts";
 // The WHERE at the end skips events older than what we have, which makes repeats harmless.
 const SAVE_SQL = `
   INSERT INTO catalog.products AS p
-    (store_id, product_id, name, price_paise, available, version, updated_at)
-  SELECT store_id, product_id, product_name, price_paise, available, version, occurred_at
+    (store_id, product_id, name, price_paise, available, flash, version, updated_at)
+  SELECT store_id, product_id, product_name, price_paise, available,
+    coalesce(flash, false), -- Events from before the waiting room do not have it.
+    version, occurred_at
   FROM jsonb_to_recordset($1::jsonb) AS e(
     store_id text, product_id text, product_name text, price_paise integer,
-    available integer, version bigint, occurred_at timestamptz)
+    available integer, flash boolean, version bigint, occurred_at timestamptz)
   ON CONFLICT (store_id, product_id) DO UPDATE
   SET name = excluded.name, price_paise = excluded.price_paise, available = excluded.available,
-      version = excluded.version, updated_at = excluded.updated_at
+      flash = excluded.flash, version = excluded.version, updated_at = excluded.updated_at
   WHERE p.version < excluded.version`;
 
 // Updates the catalog from a batch of events, then drops the cached lists that changed.

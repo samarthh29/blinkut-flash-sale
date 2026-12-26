@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, beforeEach, test } from "node:test";
 import { buildApp as buildCatalog } from "../src/catalog/app.ts";
 import { applyStockEvents } from "../src/catalog/applyEvents.ts";
+import { WaitingRoom } from "../src/catalog/waitingRoom.ts";
 import { buildApp as buildInventory } from "../src/inventory/app.ts";
 import { consumeBatch } from "../src/shared/consumer.ts";
 import { pool } from "../src/shared/db.ts";
@@ -17,9 +18,10 @@ const replay = async () => {
   await send(history);
   return history.length;
 };
-const catalog = buildCatalog({ replay, adminToken: "test-admin", logger: false });
-const inventory = buildInventory({ evalEnabled: true, logger: false });
 const redis = connectRedis(console);
+const room = new WaitingRoom(redis);
+const catalog = buildCatalog({ replay, room, adminToken: "test-admin", logger: false });
+const inventory = buildInventory({ evalEnabled: true, logger: false });
 let ids: { store_id: string; product_id: string };
 let stream: string;
 

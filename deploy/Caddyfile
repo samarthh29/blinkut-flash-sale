@@ -18,7 +18,7 @@
 	handle @checkout {
 		import service {$CHECKOUT_HOST:checkout}:3001
 	}
-	@catalog path /api/stores/* /api/admin/catalog/*
+	@catalog path /api/stores/* /api/waiting-room /api/admin/catalog/*
 	handle @catalog {
 		import service {$CATALOG_HOST:catalog}:3003
 	}

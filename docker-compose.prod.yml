@@ -81,6 +81,8 @@ services:
       INVENTORY_URL: http://inventory:3000
       SERVICE_TOKEN: ${SERVICE_TOKEN:?set it in .env}
       ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      AUTH_SECRET: ${AUTH_SECRET:?set it in .env}
+      WAITING_ROOM_PER_SECOND: ${WAITING_ROOM_PER_SECOND:-10}
       POSTGRES_HOST: postgres
       POSTGRES_USER: ${POSTGRES_USER:?set it in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}

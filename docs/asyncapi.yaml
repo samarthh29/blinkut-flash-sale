@@ -99,6 +99,7 @@ components:
               product_id: { type: string }
               product_name: { type: string }
               price_paise: { type: integer, minimum: 0 }
+              flash: { type: boolean, description: Sold through the waiting room. Missing in events from before 26 Dec 2026. }
               total: { type: integer, description: Always available + reserved + sold. }
               available: { type: integer, minimum: 0 }
               reserved: { type: integer, minimum: 0 }
