@@ -110,4 +110,5 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 - M7 is complete.
 - ARCHITECTURE.md is written (diagrams in Mermaid, which GitHub draws). Update it when the design changes.
 - Nearest store is done (src/inventory/nearestStores.ts): GET /api/products/:productId/nearest-stores with store_id or lat and lng, optional qty and max_km (default 10). At most 3 stores. Straight-line distance in SQL, about 0.5 ms with 500 stores. eval/setup accepts optional lat and lng; without them a new store is in central Bengaluru. Own gate of 3 connections. npm run test:nearest -- <address>.
+- Chaos test is done (scripts/chaos.ts, npm run test:chaos, about 30 s, local only): own Postgres and Redis containers and ports 13000-13004. It locks a consumer's table so the kill lands between receiving and acking, kills checkout with payments under way, and restarts Redis without saved data. Passed 3 of 3 runs. It fails, as it should, with ack before handling and with notifications without the event ID as key.
 - Next: the walkthrough practice. Saturday's extras only if time allows. Redeploy after each piece.

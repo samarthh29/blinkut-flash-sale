@@ -30,6 +30,7 @@ How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 | M5 Spike protection | Done, live. Cached product lists, limits per user, backpressure (429 with Retry-After), and a waiting room for flash products. |
 | M6 Load test | Done, on the live site: 500 buyers for 100 units, 0 oversold, 0% errors. See [docs/LOAD_TEST.md](docs/LOAD_TEST.md). |
 | M7 Observability, AI ops | Done, live. Structured logs with correlation IDs, RED metrics, a [dashboard](https://blinkut-flash-sale-is9m.onrender.com/dashboard), and [AI ops tools](#ai-ops) that let an AI explain error spikes. |
+| Chaos test | Done. `npm run test:chaos` kills services in the middle of a sale. See [Chaos test](#chaos-test). |
 | Bonus: nearest store | `GET /api/products/:id/nearest-stores` finds up to 3 stores with stock within 10 km, nearest first. Reserve still answers 409 when a store is sold out. Check: `npm run test:nearest -- <address>` |
 
 "Live" means it was also checked on the live link. There, 500 buyers for 100 units gave exactly 100 reservations.
@@ -177,6 +178,38 @@ gateway fails to pass on (502) are not seen.
 **The dashboard** at `/dashboard` shows the last 15 minutes, hour or day. It is open to everyone, because
 it holds only counts. New numbers appear after 10 to 20 seconds. It stops refreshing after 30 minutes, so a
 forgotten tab does not keep the free database awake.
+
+## Chaos test
+
+`npm run test:chaos` runs a sale on your machine (300 buyers, 200 units) and breaks things while people buy. It
+needs Docker, takes about 30 seconds, and uses its own databases and ports.
+
+| What we break | What should save us |
+|---|---|
+| Kill catalog, then notification, while they hold events they have not finished | Redis gives unconfirmed events again, and handling one twice changes nothing |
+| Kill checkout while payments are on their way | Orders are in the database, the provider repeats its webhook, and a worker finishes what is left |
+| Restart Redis, which forgets everything | The outbox still has every event, and the readers ask for a replay |
+
+At the end it compares the numbers. One run on 26 Dec 2026:
+
+```
+ 7.3s  KILLED catalog with 1 unfinished event(s) in its hands
+11.8s  catalog is back and has finished them
+12.6s  KILLED notification with 1 unfinished event(s) in its hands
+17.1s  notification is back and has finished them
+17.1s  KILLED checkout with 7 order(s) waiting for payment
+20.7s  checkout is back
+21.9s  RESTARTED Redis: all streams are gone
+29.6s  Sale over: 230 orders, 70 sold out, 168 requests sent again
+  ok   units sold = paid orders: 200 (expected 200)
+  ok   stock shown in the catalog = real stock: 0 (expected 0)
+  ok   messages = orders: 230 (expected 230)
+PASS: nothing was lost, oversold or sent twice
+```
+
+There are more orders than units because about 10% of the payments fail on purpose, and those units are sold again.
+To check the test itself, we broke the code in two ways: confirming events before handling them, and saving
+messages without the event ID as key. It failed both times, as it should.
 
 ## AI ops
 

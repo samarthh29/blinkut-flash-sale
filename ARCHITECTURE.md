@@ -145,6 +145,8 @@ flowchart LR
 - **Replay.** The outbox keeps every event. A rebuild empties `catalog.products` and sends them all again,
   with new events going first. If Redis loses its data, the readers ask for a replay themselves.
 
+We test this by killing services in the middle of a sale: see [Chaos test](README.md#chaos-test).
+
 Checkout has its own outbox that works the same way. Formats: [docs/asyncapi.yaml](docs/asyncapi.yaml).
 
 ## Surviving the rush
