@@ -1,14 +1,13 @@
 import type { FastifyBaseLogger } from "fastify";
 
-const PAUSE_MS = 1000;
-
-// Runs a background job again and again, about once a second. Runs never overlap.
+// Runs a background job again and again, by default about once a second. Runs never overlap.
 // If the job returns true there is more to do, so the next run starts right away.
 // The returned function stops the loop and waits for a run in progress.
 export function repeat(
   name: string,
   log: FastifyBaseLogger,
   job: () => Promise<boolean>,
+  pauseMs = 1000,
 ): () => Promise<void> {
   const stopping = new AbortController();
 
@@ -21,7 +20,7 @@ export function repeat(
         // For example, the database is restarting. Try again after the pause.
         log.error(error, `${name} failed`);
       }
-      if (!more) await pause(PAUSE_MS, stopping.signal);
+      if (!more) await pause(pauseMs, stopping.signal);
     }
   };
 

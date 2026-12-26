@@ -15,7 +15,7 @@ const redis = connectRedis(app.log);
 const stopConsumer = startConsumer(redis, app.log, {
   stream: "order-events",
   group: "notification",
-  handle: notifyBuyers,
+  handle: (events) => notifyBuyers(events, app.log),
   // Redis may have lost events we never read. Asking for all of them again is safe,
   // because buyers get one message per event.
   onNewGroup: createReplay(process.env.CHECKOUT_URL ?? "http://127.0.0.1:3001"),

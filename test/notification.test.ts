@@ -11,6 +11,7 @@ import type { Event } from "../src/shared/outbox.ts";
 import { connectRedis } from "../src/shared/redis.ts";
 
 const app = buildApp({ logger: false });
+const { log } = app;
 const redis = connectRedis(console);
 const stream = `test-stream-${randomUUID()}`;
 let userId: string;
@@ -47,8 +48,8 @@ async function inbox(user = userId) {
 
 test("a buyer gets one message, however often the event arrives", async () => {
   const confirmed = event("OrderConfirmed");
-  await notifyBuyers([confirmed, confirmed]); // Twice in one batch.
-  await Promise.all([notifyBuyers([confirmed]), notifyBuyers([confirmed])]); // And again later.
+  await notifyBuyers([confirmed, confirmed], log); // Twice in one batch.
+  await Promise.all([notifyBuyers([confirmed], log), notifyBuyers([confirmed], log)]); // And again later.
 
   const messages = await inbox();
   assert.equal(messages.length, 1);
@@ -57,25 +58,25 @@ test("a buyer gets one message, however often the event arrives", async () => {
 });
 
 test("a failure and a later refund are two messages, and unknown events are ignored", async () => {
-  await notifyBuyers([event("OrderFailed"), event("SomethingNew")]);
-  await notifyBuyers([event("OrderRefunded")]);
+  await notifyBuyers([event("OrderFailed"), event("SomethingNew")], log);
+  await notifyBuyers([event("OrderRefunded")], log);
   const types = (await inbox()).map((message: { type: string }) => message.type);
   assert.deepEqual(types.sort(), ["OrderFailed", "OrderRefunded"]);
 });
 
 test("buyers see only their own messages, and need a token", async () => {
-  await notifyBuyers([event("OrderConfirmed")]);
+  await notifyBuyers([event("OrderConfirmed")], log);
   assert.deepEqual(await inbox(`test-user-${randomUUID()}`), []);
   assert.equal((await app.inject({ url: "/api/notifications" })).statusCode, 401);
 });
 
 test("a crash after saving but before the ack does not send a second message", async () => {
   await sendToStream(redis, stream)([event("OrderConfirmed")]);
-  const consumer = { stream, group: "notification", handle: notifyBuyers };
+  const consumer = { stream, group: "notification", handle: (events: Event[]) => notifyBuyers(events, log) };
   const crashing = {
     ...consumer,
     handle: async (events: Event[]) => {
-      await notifyBuyers(events);
+      await notifyBuyers(events, log);
       throw new Error("crash before the ack");
     },
   };

@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createApp } from "../shared/app.ts";
+import { CORRELATION_HEADER, correlationId } from "../shared/correlation.ts";
 import { isFromOurServices } from "../shared/serviceAuth.ts";
 import { signWebhook } from "../shared/webhookSignature.ts";
 
@@ -30,7 +31,7 @@ const refundSchema = { type: "object", required: ["order_id"], properties: { ord
 type PaymentBody = { order_id: string; amount_paise: number; mock?: "fail" | "none" | null };
 
 export function buildApp(options: PaymentOptions) {
-  const app = createApp(options);
+  const app = createApp("payment", options);
 
   // Orders already charged or refunded. Asking again for the same order does nothing new.
   // Kept in memory, which is fine for a mock: a restart forgets them.
@@ -87,7 +88,11 @@ export function buildApp(options: PaymentOptions) {
       try {
         const response = await fetch(options.webhookUrl, {
           method: "POST",
-          headers: { "content-type": "application/json", "x-signature": signWebhook(body) },
+          headers: {
+            "content-type": "application/json",
+            "x-signature": signWebhook(body),
+            [CORRELATION_HEADER]: correlationId()!, // Still the request that asked for payment.
+          },
           body,
           signal: AbortSignal.timeout(5000),
         });

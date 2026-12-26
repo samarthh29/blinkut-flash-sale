@@ -51,6 +51,7 @@ components:
         product_id: { type: string }
         qty: { type: integer, minimum: 1 }
         total_paise: { type: integer, minimum: 0 }
+        correlation_id: { type: [string, "null"], description: The checkout request that made the order. Missing in events from before this field existed. }
   messages:
     OrderConfirmed:
       summary: The order is paid and the units are sold.

@@ -1,3 +1,4 @@
+import { CORRELATION_HEADER, correlationId } from "./correlation.ts";
 import { requireEnv } from "./env.ts";
 
 const serviceToken = requireEnv("SERVICE_TOKEN");
@@ -12,10 +13,12 @@ export async function call(
   body?: object,
   timeoutMs = 3000,
 ): Promise<Response> {
+  const id = correlationId();
   const response = await fetch(url, {
     method,
     headers: {
       "x-service-token": serviceToken,
+      ...(id && { [CORRELATION_HEADER]: id }), // The other service logs under the same ID.
       ...(body && { "content-type": "application/json" }),
     },
     body: body && JSON.stringify(body),

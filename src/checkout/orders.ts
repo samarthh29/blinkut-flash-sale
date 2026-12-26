@@ -1,3 +1,4 @@
+import { correlationId } from "../shared/correlation.ts";
 import { pool } from "../shared/db.ts";
 
 export type OrderStatus = "PENDING_PAYMENT" | "CONFIRMED" | "FAILED" | "REFUNDED";
@@ -47,8 +48,8 @@ export async function insertOrder(
   const result = await pool.query<Order>(
     `INSERT INTO checkout.orders
        (user_id, idempotency_key, reservation_id, store_id, product_id, qty, total_paise,
-        mock_payment)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        mock_payment, correlation_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT DO NOTHING
      RETURNING ${COLUMNS}`,
     [
@@ -60,6 +61,7 @@ export async function insertOrder(
       order.qty,
       order.total_paise,
       mockPayment,
+      correlationId(),
     ],
   );
   return result.rows[0];

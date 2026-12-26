@@ -5,6 +5,10 @@ info:
   description: >
     Reserve stock, check out, and follow the order until it is paid.
     Paths under /internal are only for our own services and are not reachable from outside.
+
+    Every answer has an X-Correlation-Id header, which finds the request in our logs. Send your own
+    (8 to 64 letters, digits, "-" or "_") to use one ID for a whole purchase. An unexpected error is a
+    500 with the ID in the body.
 servers:
   - url: https://blinkut-flash-sale-is9m.onrender.com
     description: Live

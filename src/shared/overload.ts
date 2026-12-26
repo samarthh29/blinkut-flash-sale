@@ -13,7 +13,7 @@ const STUCK_MS = 3000;
 
 // Our gateway stamps every request with its arrival time, because in a rush most of the
 // waiting happens there, before we can see the request.
-function arrivedAt(request: FastifyRequest): number {
+export function arrivedAt(request: FastifyRequest): number {
   const stamp = Number(request.headers["x-request-start"]);
   return stamp > 0 ? Math.min(stamp, Date.now()) : Date.now();
 }

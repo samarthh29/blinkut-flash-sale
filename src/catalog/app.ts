@@ -1,5 +1,6 @@
 import { createApp } from "../shared/app.ts";
 import { healthRoute } from "../shared/health.ts";
+import { measureRequests } from "../shared/metrics.ts";
 import type { Replay } from "../shared/replay.ts";
 import { productsRoute } from "./products.ts";
 import { rebuildRoute } from "./rebuild.ts";
@@ -12,7 +13,8 @@ export function buildApp(options: {
   adminToken?: string;
   logger: boolean;
 }) {
-  const app = createApp(options);
+  const app = createApp("catalog", options);
+  measureRequests(app, "catalog");
   healthRoute(app);
   productsRoute(app);
   waitingRoomRoute(app, options.room);

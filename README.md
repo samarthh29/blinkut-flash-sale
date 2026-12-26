@@ -26,7 +26,7 @@ Built for India AI Open, Round 2.
 | M4 Outbox, read model, replay | Done, live. Stock and order events go through outboxes to Redis streams. The catalog and notification services read them, and events can be replayed. |
 | M5 Spike protection | Done, live. Cached product lists, limits per user, backpressure (429 with Retry-After), and a waiting room for flash products. |
 | M6 Load test | Done, on the live site: 500 buyers for 100 units, 0 oversold, 0% errors. See [docs/LOAD_TEST.md](docs/LOAD_TEST.md). |
-| M7 Observability, AI ops | Not started |
+| M7 Observability, AI ops | Structured logs with correlation IDs and RED metrics are done. Dashboard and AI ops not started. |
 
 "Live" means it was also checked on the live link. There, 500 buyers for 100 units gave exactly 100 reservations.
 
@@ -157,6 +157,18 @@ hold units can still pay, and expired holds still go back to stock.
 not affected. The app calls `POST /api/waiting-room` to take a number, asks again until it is ready,
 and sends the pass as `X-Waiting-Room-Pass` with the reserve. Each line lets in
 `WAITING_ROOM_PER_SECOND` buyers. If Redis is down there is no line, and everyone gets a pass.
+
+## Logs and metrics
+
+**Logs** are JSON, one object per line. Every line has the `service` and a `correlation_id`. The ID
+follows a purchase through all services, the payment webhook, retries and the order event, so searching
+for one ID shows the whole story. Clients can send `X-Correlation-Id` and get it back in every answer.
+Stock events and refused requests (429) are not traced, to save CPU in a rush.
+
+**Metrics** are the RED numbers: rate, errors and duration, for each service, route and status. They are
+counted in memory and saved to `ops.request_counts` every 10 seconds, so the history survives restarts.
+Durations include the wait at the gateway. The mock payment provider is not measured, and requests the
+gateway fails to pass on (502) are not seen.
 
 ## AI usage
 

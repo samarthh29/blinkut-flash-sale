@@ -74,6 +74,7 @@ async function checkout(
     const mock = request.headers["x-mock-payment"] ?? null;
     const order = await insertOrder(userId, key, newOrder, mock);
     if (order) {
+      request.log.info({ order_id: order.id, reservation_id: reservationId }, "Order created");
       // Not awaited: the buyer gets the order right away, and the result comes by webhook.
       // If this fails, the worker sends the request again.
       requestPayment(clients, order.id).catch((error) =>

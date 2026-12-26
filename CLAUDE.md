@@ -96,4 +96,7 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 - M5 core is complete.
 - M6 is complete: k6 scripts in load/ (npm run load, npm run load:limit, k6 runs in Docker), results in docs/LOAD_TEST.md. Live: 0 oversold, 0% errors, about 80 reserves/s comfortable, slower but no errors up to 250/s. The limit is CPU, about 2.4 ms per reserve, spread over many parts.
 - src/shared/signingKey.ts builds the token key once (about 5% less CPU per reserve).
-- Next: logs with correlation IDs, metrics, dashboard, AI ops (M7), then ARCHITECTURE.md. Nearest store and Saturday's extras only if time allows. Redeploy after each piece.
+- Logs (src/shared/app.ts, src/shared/correlation.ts): JSON lines with service and correlation_id. The ID comes from X-Correlation-Id or is made new, lives in AsyncLocalStorage (like the MDC in Java), and goes along in calls to other services. checkout.orders stores it, so late webhooks, the worker and order events log under the same ID. Stock events do not carry it.
+- Unexpected errors: logged as "Unexpected error" with the details, and the buyer gets a 500 with only the correlation_id. (From the rate limit change until this one, these errors were not logged at all.)
+- RED metrics (src/shared/metrics.ts): counted in memory per service, route and status, saved to ops.request_counts every 10 s as new rows. 12 duration buckets give an estimated p95. The payment mock is not measured. No measurable CPU cost.
+- Next: dashboard and AI ops (rest of M7), then ARCHITECTURE.md. The AI needs logs it can query: Render only shows them on its own site, so save the important lines. Nearest store and Saturday's extras only if time allows. Redeploy after each piece.

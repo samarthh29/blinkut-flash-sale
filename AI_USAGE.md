@@ -25,3 +25,4 @@ Tool: Claude Code (Anthropic).
 | 26 Dec 2026 | Wrote rate limits and backpressure with tests. Measured three versions in a 2,000-buyer rush and changed the rules based on the results. |
 | 26 Dec 2026 | Wrote the waiting room, passes, the flash sale script and their tests. Chose the entry speed by measuring. |
 | 26 Dec 2026 | Wrote the k6 load tests, ran them on the live site, profiled the server and wrote up the results. |
+| 26 Dec 2026 | Wrote correlation IDs, request metrics and their tests. Found and fixed unexpected errors that were not logged. |

@@ -30,13 +30,14 @@ export function webhookRoute(app: FastifyInstance, clients: Clients): void {
 
       // 3. Save the result. From here on it cannot be lost.
       const recorded = UUID.test(event.orderId) ? await recordPayment(event) : "unknown order";
-      request.log.info({ ...event, recorded }, "Webhook received");
+      const { orderId: order_id, outcome } = event;
+      request.log.info({ order_id, outcome, recorded }, "Webhook received");
       if (recorded === "unknown order") return reply.code(404).send({ error: "Order not found" });
 
       // 4. Finish the order now if we can. If inventory is down, the worker does it later,
       //    so the sender still gets a 200: we have the news and need no repeat.
       try {
-        return { received: true, status: await finishOrder(clients, event.orderId) };
+        return { received: true, status: await finishOrder(clients, event.orderId, request.log) };
       } catch (error) {
         request.log.error(error, "Could not finish the order yet, the worker will retry");
         return { received: true, status: "PENDING_PAYMENT" };

@@ -9,7 +9,9 @@
 //
 // The payment result is saved first and acted on second. If anything stops in between,
 // the worker below finds the unfinished order and carries on.
+import { randomUUID } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
+import { correlationId, withCorrelationId } from "../shared/correlation.ts";
 import { inTransaction, pool } from "../shared/db.ts";
 import { repeat } from "../shared/repeat.ts";
 import type { Clients } from "./clients.ts";
@@ -23,17 +25,31 @@ interface OrderState {
   status: OrderStatus;
   payment_status: Outcome | "TIMED_OUT" | null;
   reservation_id: string;
+  correlation_id: string | null;
+}
+
+// The webhook and the worker run long after the checkout request. This makes their work show up
+// in the logs under the ID of that first request.
+function asPartOf<T>(order: { correlation_id: string | null }, work: () => T): T {
+  return withCorrelationId(order.correlation_id ?? correlationId() ?? randomUUID(), work);
 }
 
 // Asks the provider to charge for an order. Safe to repeat: it charges once per order ID.
 export async function requestPayment(clients: Clients, orderId: string): Promise<void> {
-  const result = await pool.query<{ amount: number; mock_payment: string | null }>(
-    "SELECT total_paise::float8 AS amount, mock_payment FROM checkout.orders WHERE id = $1",
+  const result = await pool.query<{
+    amount: number;
+    mock_payment: string | null;
+    correlation_id: string | null;
+  }>(
+    `SELECT total_paise::float8 AS amount, mock_payment, correlation_id
+     FROM checkout.orders WHERE id = $1`,
     [orderId],
   );
   const order = result.rows[0];
   if (!order) return;
-  await clients.requestPayment(orderId, order.amount, order.mock_payment);
+  await asPartOf(order, () =>
+    clients.requestPayment(orderId, order.amount, order.mock_payment),
+  );
   await pool.query("UPDATE checkout.orders SET payment_requested_at = now() WHERE id = $1", [orderId]);
 }
 
@@ -75,8 +91,21 @@ export async function recordPayment(
 // Moves an order to its final status, based on the saved payment result.
 // Safe to call any number of times, also at the same moment: inventory lets a hold end only
 // one way, the provider refunds an order only once, and finished orders are left alone.
-export async function finishOrder(clients: Clients, orderId: string): Promise<OrderStatus> {
+export async function finishOrder(
+  clients: Clients,
+  orderId: string,
+  log: FastifyBaseLogger,
+): Promise<OrderStatus> {
   const order = await readState(orderId);
+  return asPartOf(order, async () => {
+    await takeLastStep(clients, orderId, order);
+    const { status, payment_status } = await readState(orderId);
+    if (status !== order.status) log.info({ order_id: orderId, status, payment_status }, "Order finished");
+    return status;
+  });
+}
+
+async function takeLastStep(clients: Clients, orderId: string, order: OrderState): Promise<void> {
   const { status, payment_status, reservation_id } = order;
 
   if (payment_status === "SUCCEEDED" && (status === "PENDING_PAYMENT" || status === "FAILED")) {
@@ -91,12 +120,12 @@ export async function finishOrder(clients: Clients, orderId: string): Promise<Or
       await setStatus(orderId, "FAILED", payment_status);
     }
   }
-  return (await readState(orderId)).status;
 }
 
 async function readState(orderId: string): Promise<OrderState> {
   const result = await pool.query<OrderState>(
-    "SELECT status, payment_status, reservation_id FROM checkout.orders WHERE id = $1",
+    `SELECT status, payment_status, reservation_id, correlation_id
+     FROM checkout.orders WHERE id = $1`,
     [orderId],
   );
   if (!result.rows[0]) throw new Error(`Order ${orderId} not found`);
@@ -148,7 +177,7 @@ export async function runWorker(
   // allSettled: one order that cannot be finished yet does not hold up the others.
   const results = await Promise.allSettled([
     ...unsent.rows.map(({ id }) => requestPayment(clients, id)),
-    ...unfinished.rows.map(({ id }) => finishOrder(clients, id)),
+    ...unfinished.rows.map(({ id }) => finishOrder(clients, id, log)),
   ]);
   const failed = results.filter((result) => result.status === "rejected");
   if (failed.length > 0) {
