@@ -57,6 +57,10 @@ WHERE store_id = 's1' AND product_id = 'milk' AND available >= 1
 - As a second line of defence, the table refuses negative numbers and requires
   `total = available + reserved + sold`.
 
+**Sold out at one store?** `GET /api/products/:id/nearest-stores` (`src/inventory/nearestStores.ts`) suggests up to
+three stores with stock, nearest first. It only suggests: the buyer reserves there with the same statement, so it
+cannot oversell either. It may use 3 of the 20 database connections, so a crowd that searches cannot slow down reserves.
+
 A hold ends exactly once:
 
 ```mermaid
@@ -231,6 +235,7 @@ See [Logs and metrics](README.md#logs-and-metrics) and [AI ops](README.md#ai-ops
 | Redis Streams, not Kafka | Free, small, has consumer groups | Free Redis is memory only, so we rely on the outbox for recovery |
 | One reader per stream | Simple, and keeps the order | To go faster we would split the stream by product |
 | Catalog built from events | Fast, and independent of inventory | A moment behind. The reserve always checks the real stock |
+| Nearest store is a suggestion, not automatic | The buyer sees that delivery comes from further away, and reserve keeps its simple 409 | One extra request, and that store can sell out in between |
 | One Postgres server, one schema per service | Free, and the split stays clean | One database outage stops everything |
 
 ## Known limits

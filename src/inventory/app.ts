@@ -4,6 +4,7 @@ import { measureRequests } from "../shared/metrics.ts";
 import { countWaiting } from "../shared/outbox.ts";
 import { replayRoute } from "../shared/replay.ts";
 import { evalSetupRoute } from "./evalSetup.ts";
+import { nearestStoresRoute } from "./nearestStores.ts";
 import { readReservationRoute } from "./readReservation.ts";
 import { reserveRoute } from "./reserve.ts";
 import { settleRoutes } from "./settle.ts";
@@ -17,6 +18,7 @@ export function buildApp(options: { evalEnabled: boolean; logger: boolean }) {
   // When the flag is off the route does not exist, so callers get a 404.
   if (options.evalEnabled) evalSetupRoute(app);
   reserveRoute(app);
+  nearestStoresRoute(app);
   readReservationRoute(app);
   settleRoutes(app);
   replayRoute(app, "inventory");

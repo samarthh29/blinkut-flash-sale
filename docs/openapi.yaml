@@ -38,6 +38,8 @@ paths:
                 stock: { type: integer, minimum: 0, maximum: 1000000 }
                 users: { type: integer, minimum: 1, maximum: 10000, description: How many users to create }
                 flash: { type: boolean, default: false, description: Sell this product through the waiting room }
+                lat: { type: number, minimum: -90, maximum: 90, description: Where the store is. Send lat and lng together. }
+                lng: { type: number, minimum: -180, maximum: 180 }
             example: { store_id: store-1, product_id: milk, stock: 100, users: 2 }
       responses:
         "200":
@@ -57,6 +59,47 @@ paths:
                         id: { type: string }
                         token: { type: string, description: Send it as "Authorization Bearer token" }
         "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/products/{productId}/nearest-stores:
+    get:
+      summary: Find the nearest stores that have a product
+      description: >
+        For buyers whose store is sold out. Send store_id, or lat and lng. Holds nothing: reserve at the
+        store you choose, which can still answer 409 if others were faster. Then try the next one.
+      operationId: nearestStores
+      tags: [Buying]
+      security: []
+      parameters:
+        - { name: productId, in: path, required: true, schema: { type: string } }
+        - { name: store_id, in: query, description: Search around this store, schema: { type: string } }
+        - { name: lat, in: query, description: Search around this point, schema: { type: number, minimum: -90, maximum: 90 } }
+        - { name: lng, in: query, schema: { type: number, minimum: -180, maximum: 180 } }
+        - { name: qty, in: query, description: Only stores with at least this many units, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: max_km, in: query, schema: { type: number, maximum: 100, default: 10 } }
+      responses:
+        "200":
+          description: At most 3 stores, the nearest first. Empty if there are none.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [stores]
+                properties:
+                  stores:
+                    type: array
+                    items:
+                      type: object
+                      required: [store_id, name, available, distance_km]
+                      properties:
+                        store_id: { type: string }
+                        name: { type: string }
+                        available: { type: integer }
+                        distance_km: { type: number, description: In a straight line }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404":
+          description: Unknown store_id
+          content: { application/json: { schema: { type: object, properties: { error: { type: string } } } } }
+        "429": { $ref: "#/components/responses/TryLater" }
 
   /api/stores/{storeId}/products:
     get:

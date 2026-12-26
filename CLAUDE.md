@@ -109,4 +109,5 @@ Node + TypeScript (Fastify), Postgres, Redis, Redis Streams. Hosting not chosen:
 - .mcp.json points AI tools that open this repo to the live server.
 - M7 is complete.
 - ARCHITECTURE.md is written (diagrams in Mermaid, which GitHub draws). Update it when the design changes.
-- Next: the walkthrough practice. Nearest store and Saturday's extras only if time allows. Redeploy after each piece.
+- Nearest store is done (src/inventory/nearestStores.ts): GET /api/products/:productId/nearest-stores with store_id or lat and lng, optional qty and max_km (default 10). At most 3 stores. Straight-line distance in SQL, about 0.5 ms with 500 stores. eval/setup accepts optional lat and lng; without them a new store is in central Bengaluru. Own gate of 3 connections. npm run test:nearest -- <address>.
+- Next: the walkthrough practice. Saturday's extras only if time allows. Redeploy after each piece.

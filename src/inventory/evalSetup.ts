@@ -8,7 +8,10 @@ interface SetupBody {
   product_id: string;
   stock: number;
   users: number;
-  flash?: boolean; // Our addition: sell this product through the waiting room.
+  // Our additions, all optional.
+  flash?: boolean; // Sell this product through the waiting room.
+  lat?: number; // Where the store is.
+  lng?: number;
 }
 
 // Fastify checks the body against this before our code runs, and replies 400 if it is wrong.
@@ -21,10 +24,13 @@ const bodySchema = {
     stock: { type: "integer", minimum: 0, maximum: 1_000_000 },
     users: { type: "integer", minimum: 1, maximum: 10_000 },
     flash: { type: "boolean" },
+    lat: { type: "number", minimum: -90, maximum: 90 },
+    lng: { type: "number", minimum: -180, maximum: 180 },
   },
+  dependencies: { lat: ["lng"], lng: ["lat"] }, // Both or neither.
 };
 
-// The request has no location or price, so new stores and products get these.
+// For new stores without a location, and for all new products.
 const DEFAULT_LAT = 12.9716; // central Bengaluru
 const DEFAULT_LNG = 77.5946;
 const DEFAULT_PRICE_PAISE = 10_000;
@@ -34,14 +40,17 @@ export function evalSetupRoute(app: FastifyInstance): void {
     "/api/eval/setup",
     { schema: { body: bodySchema } },
     async (request) => {
-      const { store_id, product_id, stock, users, flash = false } = request.body;
+      const { store_id, product_id, stock, users, flash = false, lat, lng } = request.body;
 
       await inTransaction(async (db) => {
         await db.query(
           `INSERT INTO inventory.stores (id, name, lat, lng) VALUES ($1, $1, $2, $3)
            ON CONFLICT (id) DO NOTHING`,
-          [store_id, DEFAULT_LAT, DEFAULT_LNG],
+          [store_id, lat ?? DEFAULT_LAT, lng ?? DEFAULT_LNG],
         );
+        if (lat !== undefined) {
+          await db.query("UPDATE inventory.stores SET lat = $2, lng = $3 WHERE id = $1", [store_id, lat, lng]);
+        }
         await db.query(
           `INSERT INTO inventory.products (id, name, price_paise) VALUES ($1, $1, $2)
            ON CONFLICT (id) DO NOTHING`,

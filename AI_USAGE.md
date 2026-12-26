@@ -29,3 +29,4 @@ Tool: Claude Code (Anthropic).
 | 26 Dec 2026 | Wrote the dashboard, its API and tests. It showed that failed checkouts were counted as "too busy", which is now fixed and tested. |
 | 26 Dec 2026 | Wrote the saved logs and the MCP server for AI ops, with tests. Tested them on an outage we caused on purpose. |
 | 26 Dec 2026 | Wrote ARCHITECTURE.md from the code and the measurements. |
+| 26 Dec 2026 | Wrote the nearest store search with tests and a rush script across three stores. |

@@ -30,6 +30,7 @@ How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 | M5 Spike protection | Done, live. Cached product lists, limits per user, backpressure (429 with Retry-After), and a waiting room for flash products. |
 | M6 Load test | Done, on the live site: 500 buyers for 100 units, 0 oversold, 0% errors. See [docs/LOAD_TEST.md](docs/LOAD_TEST.md). |
 | M7 Observability, AI ops | Done, live. Structured logs with correlation IDs, RED metrics, a [dashboard](https://blinkut-flash-sale-is9m.onrender.com/dashboard), and [AI ops tools](#ai-ops) that let an AI explain error spikes. |
+| Bonus: nearest store | `GET /api/products/:id/nearest-stores` finds up to 3 stores with stock within 10 km, nearest first. Reserve still answers 409 when a store is sold out. Check: `npm run test:nearest -- <address>` |
 
 "Live" means it was also checked on the live link. There, 500 buyers for 100 units gave exactly 100 reservations.
 
