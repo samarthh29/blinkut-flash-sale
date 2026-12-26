@@ -27,6 +27,8 @@ services:
       EVAL_ENABLED: ${EVAL_ENABLED:-false}
       REDIS_HOST: redis
       RESERVATION_TTL_SECONDS: ${RESERVATION_TTL_SECONDS:-300}
+      MAX_WAIT_MS: ${MAX_WAIT_MS:-15000}
+      USER_REQUESTS_PER_10S: ${USER_REQUESTS_PER_10S:-100}
     depends_on:
       postgres:
         condition: service_healthy
@@ -48,6 +50,8 @@ services:
       PAYMENT_URL: http://payment:3002
       REDIS_HOST: redis
       PAYMENT_TIMEOUT_SECONDS: ${PAYMENT_TIMEOUT_SECONDS:-60}
+      MAX_WAIT_MS: ${MAX_WAIT_MS:-15000}
+      USER_REQUESTS_PER_10S: ${USER_REQUESTS_PER_10S:-100}
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?set it in .env}
       POSTGRES_HOST: postgres
       POSTGRES_USER: ${POSTGRES_USER:?set it in .env}

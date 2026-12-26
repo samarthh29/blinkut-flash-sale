@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { readUserId } from "../shared/auth.ts";
 import { pool } from "../shared/db.ts";
+import { Gate, refuseLate, tooBusy, tryLater, UserLimiter } from "../shared/overload.ts";
 
 interface ReserveBody {
   store_id: string;
@@ -38,22 +39,27 @@ const RESERVE_SQL = `
   FROM taken
   RETURNING id`;
 
+// Reserves may use half of our 20 database connections. The rest stay free for buyers who
+// already have a hold: paying, confirming and giving units back must work even in a rush.
+const gate = new Gate(10);
+const limiter = new UserLimiter();
+
 export function reserveRoute(app: FastifyInstance): void {
   app.post<{ Body: ReserveBody }>(
     "/api/cart/reserve",
-    { schema: { body: bodySchema } },
+    { schema: { body: bodySchema }, onRequest: refuseLate },
     async (request, reply) => {
       const userId = await readUserId(request.headers.authorization);
       if (!userId) return reply.code(401).send({ error: "Missing or invalid token" });
 
+      const wait = limiter.check(userId);
+      if (wait > 0) return tryLater(reply, "Too many requests", wait);
+
       const { store_id, product_id, qty } = request.body;
-      const result = await pool.query<{ id: string }>(RESERVE_SQL, [
-        userId,
-        store_id,
-        product_id,
-        qty,
-        TTL_SECONDS,
-      ]);
+      const result = await gate.run(() =>
+        pool.query<{ id: string }>(RESERVE_SQL, [userId, store_id, product_id, qty, TTL_SECONDS]),
+      );
+      if (!result) return tooBusy(reply);
 
       // No row came back, so nothing was taken.
       const reservation = result.rows[0];

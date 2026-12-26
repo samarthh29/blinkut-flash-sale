@@ -24,7 +24,7 @@ Built for India AI Open, Round 2.
 | M2 Reserve, confirm, release, TTL | Done, live |
 | M3 Checkout saga | Done, live |
 | M4 Outbox, read model, replay | Done, live. Stock and order events go through outboxes to Redis streams. The catalog and notification services read them, and events can be replayed. |
-| M5 Spike protection | Partly: product lists are cached and stay up when inventory is slow. Rate limits, backpressure and waiting room not started. |
+| M5 Spike protection | Partly: product lists are cached and stay up when inventory is slow. Rate limits per user and backpressure (429 with Retry-After). Waiting room not started. |
 | M6 Load test | Not started. An oversell test exists (`npm run test:live`). |
 | M7 Observability, AI ops | Not started |
 
@@ -142,6 +142,15 @@ Schemas are in [docs/asyncapi.yaml](docs/asyncapi.yaml).
 the new stock is saved, so the next reader gets fresh numbers. If many people ask at once, one loads
 the list and the rest wait for it. The catalog also has its own database connections, so it never
 queues behind reserves.
+
+**Too much at once** gets a 429 with a `Retry-After` header, and nothing is changed:
+
+- The line is too long: the request waited over 15 seconds (`MAX_WAIT_MS`).
+- The database is stuck: nothing finished for 3 seconds. Newcomers are then refused at once.
+- One user sends over 100 reserves or checkouts in 10 seconds (`USER_REQUESTS_PER_10S`).
+
+Reserves can use at most 10 of the 20 database connections and checkouts 5, so buyers who already
+hold units can still pay, and expired holds still go back to stock.
 
 ## AI usage
 

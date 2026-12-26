@@ -143,6 +143,7 @@ paths:
         "409":
           description: Sold out. Nothing was held.
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TryLater" }
 
   /api/checkout:
     post:
@@ -183,6 +184,7 @@ paths:
         "422":
           description: This Idempotency-Key was already used for another hold
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TryLater" }
         "503":
           description: Inventory is not answering. Nothing was saved, so try again with the same key.
           headers:
@@ -292,6 +294,11 @@ components:
       description: 't=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>'
 
   responses:
+    TryLater:
+      description: The server is too busy, or you sent too many requests. Nothing happened, so try again after Retry-After seconds.
+      headers:
+        Retry-After: { schema: { type: integer, minimum: 1 } }
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     BadRequest:
       description: The request is malformed
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }

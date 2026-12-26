@@ -2,7 +2,7 @@
 // then reports the result with a signed webhook. No real money is involved.
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import Fastify from "fastify";
+import { createApp } from "../shared/app.ts";
 import { isFromOurServices } from "../shared/serviceAuth.ts";
 import { signWebhook } from "../shared/webhookSignature.ts";
 
@@ -30,7 +30,7 @@ const refundSchema = { type: "object", required: ["order_id"], properties: { ord
 type PaymentBody = { order_id: string; amount_paise: number; mock?: "fail" | "none" | null };
 
 export function buildApp(options: PaymentOptions) {
-  const app = Fastify({ logger: options.logger });
+  const app = createApp(options);
 
   // Orders already charged or refunded. Asking again for the same order does nothing new.
   // Kept in memory, which is fine for a mock: a restart forgets them.

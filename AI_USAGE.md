@@ -22,3 +22,4 @@ Tool: Claude Code (Anthropic).
 | 26 Dec 2026 | Wrote event replay and the catalog rebuild command. Found and fixed gateway 502s under load and too many test connections. |
 | 26 Dec 2026 | Wrote order events, the notification service, the live order test and their tests. |
 | 26 Dec 2026 | Wrote the catalog cache and its tests, and measured it during a rush and with inventory frozen. |
+| 26 Dec 2026 | Wrote rate limits and backpressure with tests. Measured three versions in a 2,000-buyer rush and changed the rules based on the results. |

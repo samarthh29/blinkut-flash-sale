@@ -2,6 +2,8 @@
 # 100 shared connections. Opening one per buyer overloads the service, and buyers get a 502.
 (service) {
 	reverse_proxy {args[0]} {
+		# When the request arrived. Services refuse requests that have waited too long.
+		header_up X-Request-Start {time.now.unix_ms}
 		transport http {
 			max_conns_per_host 100
 			dial_timeout 30s

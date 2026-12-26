@@ -27,10 +27,19 @@ const setup = await post("/api/eval/setup", { ...item, stock: STOCK, users: BUYE
 assert.equal(setup.status, 200, "eval/setup failed. Is EVAL_ENABLED=true on the server?");
 const { users } = (await setup.json()) as { users: { id: string; token: string }[] };
 
+let tooBusy = 0;
 const start = performance.now();
 const replies = await Promise.all(
   users.map(async ({ token }) => {
-    const response = await post("/api/cart/reserve", { ...item, qty: 1 }, token);
+    let response = await post("/api/cart/reserve", { ...item, qty: 1 }, token);
+    // "Too busy" is a normal answer in a rush. Wait as long as we are told, like a real app.
+    while (response.status === 429) {
+      tooBusy++;
+      await new Promise((resolve) =>
+        setTimeout(resolve, Number(response.headers.get("retry-after")) * 1000),
+      );
+      response = await post("/api/cart/reserve", { ...item, qty: 1 }, token);
+    }
     const body = (await response.json()) as { reservation_id?: string };
     return { status: response.status, id: body.reservation_id };
   }),
@@ -39,7 +48,7 @@ const seconds = ((performance.now() - start) / 1000).toFixed(2);
 
 const winners = replies.filter((reply) => reply.status === 200);
 const soldOut = replies.filter((reply) => reply.status === 409);
-console.log(`${BUYERS} requests in ${seconds}s: ${winners.length} reserved, ${soldOut.length} sold out`);
+console.log(`${BUYERS} requests in ${seconds}s: ${winners.length} reserved, ${soldOut.length} sold out, ${tooBusy} told to try again`);
 
 assert.equal(winners.length, STOCK);
 assert.equal(soldOut.length, BUYERS - STOCK);

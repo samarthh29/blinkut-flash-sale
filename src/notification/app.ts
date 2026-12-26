@@ -1,11 +1,11 @@
-import Fastify from "fastify";
+import { createApp } from "../shared/app.ts";
 import { readUserId } from "../shared/auth.ts";
 import { pool } from "../shared/db.ts";
 import { healthRoute } from "../shared/health.ts";
 
 // Builds the app without opening a port, so tests can call it directly.
 export function buildApp(options: { logger: boolean }) {
-  const app = Fastify({ logger: options.logger });
+  const app = createApp(options);
   healthRoute(app);
 
   // The buyer's own messages, newest first.
