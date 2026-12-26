@@ -2,7 +2,8 @@
 //
 //   1. Kills catalog and notification while they hold events they have not finished.
 //   2. Kills checkout while payments are on their way.
-//   3. Restarts Redis, which then has forgotten everything.
+//   3. Sends an event that can never be handled.
+//   4. Restarts Redis, which then has forgotten everything.
 //
 // Uses its own Postgres and Redis containers and its own ports, so your data is not touched.
 // Usage: npm run test:chaos (needs Docker, takes about a minute)
@@ -86,6 +87,8 @@ async function kill(service: Service): Promise<void> {
 const db = new pg.Pool({ connectionString: env.DATABASE_URL, max: 5 });
 db.on("error", () => {}); // The container is removed while we may still be connected.
 const count = async (sql: string) => Number((await db.query(sql)).rows[0].count);
+
+const deadLetters = () => count("SELECT count(*) FROM ops.dead_letters");
 
 const redis = createClient({ socket: { host: "127.0.0.1", port: REDIS_PORT, reconnectStrategy: 200 } });
 redis.on("error", () => {}); // Expected while we restart it.
@@ -186,6 +189,11 @@ async function main(): Promise<void> {
   await killMidEvent("catalog", "stock-events", "catalog.products");
   await killMidEvent("notification", "order-events", "notification.notifications");
 
+  const broken = { event_id: "broken-1", type: "OrderFailed", occurred_at: new Date().toISOString(),
+    data: { order_id: "not-a-real-id", user_id: "nobody" } };
+  await redis.xAdd("order-events", "*", { event: JSON.stringify(broken) });
+  say("SENT a broken event that notification can never handle");
+
   const open = await count("SELECT count(*) FROM checkout.orders WHERE status = 'PENDING_PAYMENT'");
   await kill("checkout");
   say(`KILLED checkout with ${open} order(s) waiting for payment`);
@@ -193,7 +201,9 @@ async function main(): Promise<void> {
   await start("checkout");
   say("checkout is back");
 
-  await sleep(500);
+  await waitUntil("the broken event is set aside", async () => (await deadLetters()) === 1);
+  say("The broken event was set aside, and the ones behind it go on");
+
   docker("restart", "-t", "0", containers.redis);
   say("RESTARTED Redis: all streams are gone");
 
@@ -239,6 +249,7 @@ async function check(): Promise<void> {
     ["last version the catalog saw = real version", stock.seen, stock.version],
     ["messages = orders", messages, orders],
     ["orders with a message that fits", notified, orders],
+    ["events set aside (only the broken one)", await deadLetters(), 1],
   ];
   for (const [what, actual, expected] of facts) {
     console.log(`  ${actual === expected ? "ok  " : "BAD "} ${what}: ${actual} (expected ${expected})`);

@@ -33,7 +33,7 @@ flowchart LR
 | payment | Mock provider: answers later, by signed webhook, and can fail. | none (memory) |
 | catalog | Product lists from its own copy of the stock. Waiting room. | `catalog.*` |
 | notification | One message per order event. | `notification.*` |
-| ops | Dashboard and AI tools. Only reads. | reads `ops.*`, which the other services write |
+| ops | Dashboard, AI tools and the dead-letter tool. | reads `ops.*`, which the other services write |
 
 Services never read each other's tables. They use HTTP when they need an answer now, and events when
 the other side only needs to know. Only the gateway is public, and `/internal/...` is not routed.
@@ -144,6 +144,10 @@ flowchart LR
 - **Full state.** An event holds the new numbers, not the difference, so the next event corrects a missed one.
 - **Replay.** The outbox keeps every event. A rebuild empties `catalog.products` and sends them all again,
   with new events going first. If Redis loses its data, the readers ask for a replay themselves.
+- **Dead letters.** One broken event would block its stream forever, because it keeps coming back. After 5 tries it
+  moves to `ops.dead_letters`, where the owner can look at it and send it again. That table is in Postgres on purpose:
+  in a database outage saving there fails too, so good events are not moved by mistake. Until it is replayed, the
+  catalog can show an old number for that one product, but only until its next event.
 
 We test this by killing services in the middle of a sale: see [Chaos test](README.md#chaos-test).
 
@@ -210,7 +214,7 @@ erDiagram
 ```
 
 Also: `inventory.outbox` and `checkout.outbox` (events), `catalog.products` (read model),
-`notification.notifications`, `ops.request_counts` and `ops.logs`. Money is whole paise, so there are no
+`notification.notifications`, `ops.request_counts`, `ops.logs` and `ops.dead_letters`. Money is whole paise, so there are no
 rounding errors. The full schema with comments is in [db/migrations](db/migrations).
 
 ## Security

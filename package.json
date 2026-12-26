@@ -14,6 +14,7 @@
     "start:ops": "node --env-file-if-exists=.env src/ops/server.ts",
     "start:payment": "node --env-file-if-exists=.env src/payment/server.ts",
     "rebuild": "node --env-file-if-exists=.env scripts/rebuildCatalog.ts",
+    "dead-letters": "node --env-file-if-exists=.env scripts/deadLetters.ts",
     "webhook": "node --env-file-if-exists=.env scripts/sendWebhook.ts",
     "typecheck": "tsc",
     "test": "node --env-file-if-exists=.env --test --test-concurrency=4 --test-timeout=30000 \"test/**/*.test.ts\"",

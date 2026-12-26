@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { createApp } from "../shared/app.ts";
+import type { Redis } from "../shared/redis.ts";
 import { healthRoute } from "../shared/health.ts";
+import { deadLetterRoutes } from "./deadLetters.ts";
 import { mcpRoute } from "./mcp.ts";
 import { type Metrics, readMetrics } from "./readMetrics.ts";
 
@@ -12,10 +14,12 @@ const CACHE_MS = 5000;
 
 // Builds the app without opening a port, so tests can call it directly.
 // This service does not measure itself. Looking at the numbers should not change them.
-export function buildApp(options: { logger: boolean }) {
+// Without "admin" the dead-letter routes do not exist.
+export function buildApp(options: { logger: boolean; admin?: { token: string; redis: Redis } }) {
   const app = createApp("ops", options);
   healthRoute(app);
   mcpRoute(app);
+  if (options.admin) deadLetterRoutes(app, options.admin.token, options.admin.redis);
 
   app.get("/dashboard", async (_request, reply) =>
     reply

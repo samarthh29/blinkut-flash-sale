@@ -160,6 +160,54 @@ paths:
                   events_replayed: { type: integer }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  /api/ops/dead-letters:
+    get:
+      summary: Events that could not be handled
+      description: >
+        For the project owner. After 5 failed tries an event is set aside, so it does not hold up the ones
+        behind it. Shows at most 100 that wait. Exists only when ADMIN_TOKEN is set.
+      operationId: listDeadLetters
+      tags: [Admin]
+      security:
+        - adminToken: []
+      responses:
+        "200":
+          description: The waiting events, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dead_letters]
+                properties:
+                  dead_letters:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        stream: { type: string }
+                        consumer_group: { type: string, description: The reader that could not handle it }
+                        event: { type: string, description: As it arrived }
+                        error: { type: string }
+                        failed_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/ops/dead-letters/replay:
+    post:
+      summary: Send those events again
+      description: At most 500 per call. An event that fails again comes back to the list.
+      operationId: replayDeadLetters
+      tags: [Admin]
+      security:
+        - adminToken: []
+      responses:
+        "200":
+          description: Sent
+          content:
+            application/json:
+              schema: { type: object, required: [replayed], properties: { replayed: { type: integer } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   /api/waiting-room:
     post:
       summary: Join the line for a flash product, or ask if it is your turn

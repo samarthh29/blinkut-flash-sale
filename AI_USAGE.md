@@ -31,3 +31,4 @@ Tool: Claude Code (Anthropic).
 | 26 Dec 2026 | Wrote ARCHITECTURE.md from the code and the measurements. |
 | 26 Dec 2026 | Wrote the nearest store search with tests and a rush script across three stores. |
 | 26 Dec 2026 | Wrote the chaos test, and checked it by breaking the code on purpose. |
+| 26 Dec 2026 | Wrote the dead-letter queue, its replay tool and tests. |

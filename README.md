@@ -30,6 +30,7 @@ How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 | M5 Spike protection | Done, live. Cached product lists, limits per user, backpressure (429 with Retry-After), and a waiting room for flash products. |
 | M6 Load test | Done, on the live site: 500 buyers for 100 units, 0 oversold, 0% errors. See [docs/LOAD_TEST.md](docs/LOAD_TEST.md). |
 | M7 Observability, AI ops | Done, live. Structured logs with correlation IDs, RED metrics, a [dashboard](https://blinkut-flash-sale-is9m.onrender.com/dashboard), and [AI ops tools](#ai-ops) that let an AI explain error spikes. |
+| Dead-letter queue | Done, live. Events that keep failing are set aside and can be replayed. See [Events](#events). |
 | Chaos test | Done. `npm run test:chaos` kills services in the middle of a sale. See [Chaos test](#chaos-test). |
 | Bonus: nearest store | `GET /api/products/:id/nearest-stores` finds up to 3 stores with stock within 10 km, nearest first. Reserve still answers 409 when a store is sold out. Check: `npm run test:nearest -- <address>` |
 
@@ -140,6 +141,18 @@ npm run rebuild -- http://localhost
 This needs `ADMIN_TOKEN` in `.env` to match the server's. New events go ahead of replayed ones,
 so buying and current stock are not held up. If Redis loses its data, the catalog and notification
 services ask for a replay by themselves.
+
+**Dead letters:** an event that fails 5 times is moved to the table `ops.dead_letters`, and the events behind it go
+on. During a database outage nothing is moved, because saving there fails too, so everything waits. Fix the cause,
+then send them again:
+
+```
+npm run dead-letters -- http://localhost
+npm run dead-letters -- http://localhost replay
+```
+
+This needs the same `ADMIN_TOKEN`. An event that fails again comes back to the list.
+
 Schemas are in [docs/asyncapi.yaml](docs/asyncapi.yaml).
 
 ## Handling a rush
@@ -188,6 +201,7 @@ needs Docker, takes about 30 seconds, and uses its own databases and ports.
 |---|---|
 | Kill catalog, then notification, while they hold events they have not finished | Redis gives unconfirmed events again, and handling one twice changes nothing |
 | Kill checkout while payments are on their way | Orders are in the database, the provider repeats its webhook, and a worker finishes what is left |
+| Send an event that can never be handled | After 5 tries it goes to the dead letters, and the rest go on |
 | Restart Redis, which forgets everything | The outbox still has every event, and the readers ask for a replay |
 
 At the end it compares the numbers. One run on 26 Dec 2026:
