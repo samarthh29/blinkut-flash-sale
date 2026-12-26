@@ -25,7 +25,7 @@ Built for India AI Open, Round 2.
 | M3 Checkout saga | Done, live |
 | M4 Outbox, read model, replay | Done, live. Stock and order events go through outboxes to Redis streams. The catalog and notification services read them, and events can be replayed. |
 | M5 Spike protection | Done, live. Cached product lists, limits per user, backpressure (429 with Retry-After), and a waiting room for flash products. |
-| M6 Load test | Not started. An oversell test exists (`npm run test:live`). |
+| M6 Load test | Done, on the live site: 500 buyers for 100 units, 0 oversold, 0% errors. See [docs/LOAD_TEST.md](docs/LOAD_TEST.md). |
 | M7 Observability, AI ops | Not started |
 
 "Live" means it was also checked on the live link. There, 500 buyers for 100 units gave exactly 100 reservations.

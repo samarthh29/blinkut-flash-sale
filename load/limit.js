@@ -4,10 +4,13 @@
 // Usage: npm run load:limit -- -e BASE_URL=<server address> [-e STEPS=20,40,60,80,100]
 import exec from "k6/execution";
 import { sleep } from "k6";
+import { Rate } from "k6/metrics";
 import { createProduct, post } from "./common.js";
 
 const STEPS = (__ENV.STEPS || "20,40,60,80,100").split(",").map(Number);
 const STEP_SECONDS = 10;
+
+const tooBusy = new Rate("too_busy");
 
 export const options = {
   scenarios: Object.fromEntries(
@@ -28,6 +31,7 @@ export const options = {
     STEPS.flatMap((rate) => [
       [`http_req_duration{scenario:rate_${rate}}`, ["p(95)<60000"]],
       [`http_req_failed{scenario:rate_${rate}}`, ["rate<0.01"]],
+      [`too_busy{scenario:rate_${rate}}`, ["rate<=1"]], // Only here to get the number per step.
     ]),
   ),
   summaryTrendStats: ["med", "p(95)", "max"],
@@ -42,14 +46,23 @@ export function setup() {
 
 export default function ({ item, tokens }) {
   const token = tokens[exec.scenario.iterationInTest % tokens.length];
-  post("/api/cart/reserve", { ...item, qty: 1 }, token);
+  const response = post("/api/cart/reserve", { ...item, qty: 1 }, token);
+  tooBusy.add(response.status === 429);
 }
 
 export function handleSummary({ metrics }) {
   const lines = STEPS.map((rate) => {
     const { med, "p(95)": p95 } = metrics[`http_req_duration{scenario:rate_${rate}}`]?.values ?? {};
-    const errors = metrics[`http_req_failed{scenario:rate_${rate}}`]?.values.rate ?? 0;
-    return `  ${String(rate).padStart(4)}/s   median ${Math.round(med ?? 0)} ms   p95 ${Math.round(p95 ?? 0)} ms   errors ${(errors * 100).toFixed(1)}%`;
+    const percent = (name) => ((metrics[`${name}{scenario:rate_${rate}}`]?.values.rate ?? 0) * 100).toFixed(1);
+    return [
+      `  ${String(rate).padStart(4)}/s`,
+      `median ${Math.round(med ?? 0)} ms`,
+      `p95 ${Math.round(p95 ?? 0)} ms`,
+      `errors ${percent("http_req_failed")}%`,
+      `too busy ${percent("too_busy")}%`,
+    ].join("   ");
   });
+  const dropped = metrics.dropped_iterations?.values.count ?? 0;
+  if (dropped > 0) lines.push("", `  ${dropped} requests not sent: k6 was still waiting for answers`);
   return { stdout: ["", "Reserves per second, one product", "", ...lines, ""].join("\n") };
 }
